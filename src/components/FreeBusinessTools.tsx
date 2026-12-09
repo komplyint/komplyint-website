@@ -51,7 +51,7 @@ export default function FreeBusinessTools({lang}: {lang: Lang}) {
                 <rect x="4" y="2.5" width="16" height="19" rx="3"/><path d="M7.5 6.5h9M7.5 11h2m5 0h2m-9 4h2m5 0h2m-9 3.5h2m5 0h2"/>
               </svg>
             </span>
-            <span>{t.product}</span>
+            <span>{t.product}</span><span className="kc-family-signature"><i aria-hidden="true"/>Komplyint</span>
           </div>
           <h3>Komplasku</h3>
           <p>{t.description}</p>

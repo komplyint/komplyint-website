@@ -118,3 +118,68 @@ html.dark .kc-root.kc-atelier-home {
  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile,.kc-root.kc-atelier-home .kc-product-card,.kc-product-icon,.kc-product-arrow {border:1px solid CanvasText;box-shadow:none;background-image:none}
  .kc-root.kc-atelier-home .kc-product-card:focus-visible,.kc-root.kc-atelier-home .kc-free-tools-jump:focus-visible {outline-color:Highlight}
 }
+
+/* WEB-ATELIER-002: owner-directed stronger physical separation, family signature,
+   and first-viewport video-control recovery. No added runtime dependencies. */
+.kc-root.kc-atelier-home {
+  --atelier-family-green:#36764f;
+  --atelier-family-black:#0b0b0b;
+  --atelier-family-white:#ffffff;
+  --atelier-inner-edge:#ffffffd9;
+  --atelier-depth:0 12px 26px -16px #15151562,0 28px 54px -26px #15151546;
+}
+html.dark .kc-root.kc-atelier-home {
+  --atelier-family-green:#91c7a2;
+  --atelier-inner-edge:#ffffff18;
+  --atelier-depth:0 16px 30px -14px #000b,0 32px 64px -24px #000b;
+}
+.kc-root.kc-atelier-home .kc-section-intro .kc-service-grid {gap:32px}
+.kc-root.kc-atelier-home .kc-section-intro .kc-service-tile,
+.kc-root.kc-atelier-home .kc-product-card {
+  box-shadow:var(--atelier-raised),var(--atelier-depth),var(--atelier-rim);
+  cursor:pointer;
+}
+.kc-root.kc-atelier-home .kc-section-intro .kc-service-tile::after,
+.kc-root.kc-atelier-home .kc-product-card::after {
+  content:""; position:absolute; inset:5px; border-radius:19px;
+  border:1px solid var(--atelier-inner-edge); pointer-events:none; z-index:0;
+}
+.kc-root.kc-atelier-home .kc-section-intro .kc-service-tile:hover,
+.kc-root.kc-atelier-home .kc-product-card:hover {
+  box-shadow:var(--atelier-raised),0 30px 60px -22px #0006,var(--atelier-rim);
+  border-color:var(--atelier-family-green);
+}
+.kc-product-head {flex-wrap:wrap}
+.kc-family-signature {
+  display:inline-flex; align-items:center; gap:5px; margin-inline-start:auto;
+  color:var(--atelier-muted); font:700 12px/1.5 Lato,Arial,sans-serif;
+  letter-spacing:.01em;
+}
+.kc-family-signature i {height:7px;width:7px;border-radius:50%;background:var(--atelier-family-green);flex:none}
+.kc-root.kc-atelier-home .kc-hero-resources {display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin-top:12px}
+.kc-root.kc-atelier-home .kc-hero-resources .kc-free-tools-jump,
+.kc-root.kc-atelier-home .kc-hero-resources .kc-hero-brochure-link {margin-top:0;min-height:44px}
+.kc-root.kc-atelier-home .kc-hero-resources .kc-free-tools-jump {font-size:13px}
+@media(min-width:1181px) {
+  /* Right-hand film zone, not under variable-length copy or below the viewport. */
+  .kc-root.kc-atelier-home .kc-hero>.qh-video-controls {
+    top:clamp(100px,52vh,500px)!important;
+    bottom:auto!important;
+  }
+}
+@media(max-width:767px) {
+  .kc-root.kc-atelier-home .kc-section-intro .kc-service-grid {gap:24px}
+  .kc-family-signature {margin-inline-start:0}
+}
+@media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile:hover,
+  .kc-root.kc-atelier-home .kc-product-card:hover {transform:translateY(-3px)}
+}
+@media(forced-colors:active) {
+  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile,
+  .kc-root.kc-atelier-home .kc-product-card,
+  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile:hover,
+  .kc-root.kc-atelier-home .kc-product-card:hover {box-shadow:none;border-color:CanvasText}
+  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile::after,
+  .kc-root.kc-atelier-home .kc-product-card::after {display:none}
+}
