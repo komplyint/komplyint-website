@@ -14,6 +14,7 @@ import ConsultingEngagement from '@/components/ConsultingEngagement'
 import ExpertiseSpotlight from '@/components/ExpertiseSpotlight'
 import {spotlightCopy} from '@/lib/commercial'
 import ServiceCard from '@/components/ServiceCard'
+import FreeBusinessTools, { freeToolsCopy } from '@/components/FreeBusinessTools'
 import SectionIntro from '@/components/SectionIntro'
 import ServiceExplorer from '@/components/ServiceExplorer'
 import ContactForm from '@/components/ContactForm'
@@ -101,7 +102,7 @@ export default function KomplyintWebsite() {
 
 
   return (
-    <div className="kc-root">
+    <div className={page === 'home' ? "kc-root kc-atelier-home" : "kc-root"}>
       <a href="#main-content" className="kc-skip">{l.skip}</a>
       <div className="kc-topbar">
         <div className="kc-shell kc-topbar-inner">
@@ -169,7 +170,7 @@ function Home({lang}:{lang:Lang}) {
           <p className="kc-hero-tag">{t.hero.label}</p>
           <h1>{t.hero.title}</h1>
           <p className="kc-hero-lead">{t.hero.text}</p>
-          <div className="kc-hero-buttons"><a className="kc-button kc-button-primary" href={pathFor(lang,'contact')}>{t.contactButton}<Arrow /></a><a className="kc-button kc-button-ghost" href={pathFor(lang,'services')}>{t.explore}<span aria-hidden="true">↓</span></a></div><a className="kc-hero-brochure-link" href={spotlightCopy[lang].pdfFile} download={spotlightCopy[lang].pdfName}>{spotlightCopy[lang].actionDownload}<span aria-hidden="true">↓</span></a>
+          <div className="kc-hero-buttons"><a className="kc-button kc-button-primary" href={pathFor(lang,'contact')}>{t.contactButton}<Arrow /></a><a className="kc-button kc-button-ghost" href={pathFor(lang,'services')}>{t.explore}<span aria-hidden="true">↓</span></a></div><a className="kc-free-tools-jump" href="#free-business-tools">{freeToolsCopy[lang].jump}<Arrow /></a><a className="kc-hero-brochure-link" href={spotlightCopy[lang].pdfFile} download={spotlightCopy[lang].pdfName}>{spotlightCopy[lang].actionDownload}<span aria-hidden="true">↓</span></a>
         </div>
       </div>
       <VideoHero lang={lang}/>
@@ -183,6 +184,7 @@ function Home({lang}:{lang:Lang}) {
       <div className="kc-moreline"><span>{ui[lang].otherServices}</span><a href={pathFor(lang,'contact')}>{t.contactButton} <Arrow /></a></div>
     </div></section>
 
+    <FreeBusinessTools lang={lang}/>
     <DeliveryLab lang={lang}/>
     <FeaturedWork lang={lang}/>
     <ExpertiseSpotlight lang={lang}/>
