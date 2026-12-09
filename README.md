@@ -56,3 +56,7 @@ The live-release-verify.yml workflow executes on each main push and can be run m
 All marketing and contact pages remain public and login-free; protected product/admin applications use independent auth. Ask customers not to send sensitive data in initial contact. We do not claim regulatory certification, enterprise-scale support or 24/7 service without a separate agreement.
 
 The competition-oriented review process is documented in AWARD_READINESS_Q16_Q21.md. Independent human review, owner acceptance and competition submission are separate from automated test results.
+
+
+## OVH migration candidate
+See [WEB-OVH-001](docs/WEB_OVH_001.md) for controlled portable standalone build, isolated stage, secure SMTP transfer, exact SHA checks and rollback. Vercel remains the historical production configuration until verified OVH cutover; no server or DNS changes are made by this candidate.

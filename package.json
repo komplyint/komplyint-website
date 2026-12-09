@@ -10,24 +10,26 @@
     "report:handbook": "node scripts/handbook-progress.mjs"
   },
   "dependencies": {
-    "next": "^14.0.0",
-    "react": "^18.0.0",
-    "react-dom": "^18.0.0",
-    "nodemailer": "^6.9.0",
+    "next": "15.5.29",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "nodemailer": "10.6.5",
     "@fontsource/lato": "5.3.0",
     "@fontsource/eb-garamond": "5.3.0",
     "@fontsource/manrope": "5.3.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
-    "@types/react": "^18.0.0",
-    "@types/react-dom": "^18.0.0",
-    "@types/nodemailer": "^6.4.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
     "typescript": "^5.0.0",
     "eslint": "^8.0.0",
-    "eslint-config-next": "^14.0.0",
+    "eslint-config-next": "15.5.29",
     "tailwindcss": "^3.3.0",
-    "postcss": "^8.4.0",
+    "postcss": "8.5.34",
     "autoprefixer": "^10.4.0"
+  },
+  "overrides": {
+    "postcss": "$postcss"
   }
 }

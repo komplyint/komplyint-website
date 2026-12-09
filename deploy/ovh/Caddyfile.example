@@ -1,0 +1,10 @@
+# PROPOSED, NOT automatically installed. Existing Caddy config and sites remain intact.
+# Check current domains/ports, SMTP, release SHA, backups and candidate health first.
+# Production port is intentionally different from isolated stage port 18098.
+# Only append once the production container is verified on 127.0.0.1:18099.
+www.komplyint.fi {
+    reverse_proxy 127.0.0.1:18099
+}
+komplyint.fi {
+    redir https://www.komplyint.fi{uri} permanent
+}

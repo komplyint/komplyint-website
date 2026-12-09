@@ -91,6 +91,8 @@ export async function POST(request:NextRequest){
     const smtp=nodemailer.createTransport({
       host:process.env.SMTP_HOST,port:Number(process.env.SMTP_PORT||587),
       secure:process.env.SMTP_PORT==='465',
+      requireTLS:process.env.SMTP_PORT!=='465',
+      disableFileAccess:true,disableUrlAccess:true,
       auth:{user:process.env.SMTP_USER,pass:process.env.SMTP_PASSWORD},
       connectionTimeout:12000,greetingTimeout:12000,socketTimeout:20000
     })
@@ -105,7 +107,7 @@ export async function POST(request:NextRequest){
         '</p><p><b>Company:</b> '+escapeHtml(company||'Not provided')+'</p><p><b>Service:</b> '+
         escapeHtml(identity)+'</p><p><b>Engagement:</b> '+escapeHtml(engagementType)+'</p><p><b>Technical work language:</b> '+escapeHtml(workLanguage)+'</p><p><b>Message:</b></p><p>'+escapeHtml(message).replace(/\n/g,'<br>')+'</p>'
     })
-    if(!(result.accepted||[]).some(x=>(typeof x==='string'?x:x.address).toLowerCase()===RECIPIENT))return reply('Recipient not accepted by mail service',502)
+    if(!(result.accepted||[]).some((x:unknown)=>typeof x==='string'?x.toLowerCase()===RECIPIENT:!!x&&typeof x==='object'&&'address' in x&&typeof x.address==='string'&&x.address.toLowerCase()===RECIPIENT))return reply('Recipient not accepted by mail service',502)
     if(requestKey)accepted.set(requestKey,now)
     return NextResponse.json({ok:true,accepted:true,status:'queued'},{status:202,headers:noStore})
   }catch(error){

@@ -1,0 +1,91 @@
+name: Build and verify OVH website release artifact
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'deploy/ovh/**'
+      - '.dockerignore'
+      - '.github/workflows/ovh-standalone.yml'
+      - 'src/**'
+      - 'public/**'
+      - 'package*.json'
+      - 'scripts/verify-public-release.mjs'
+      - 'tests/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: komplyint-ovh-artifact-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Record actual source and dependency resolution
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ovh-artifacts
+          git rev-parse HEAD > ovh-artifacts/source-sha.txt
+          # Existing repository ignores the lockfile. Record the generated lock
+          # as release evidence; do not rebuild this artifact on the host.
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+          cp package-lock.json ovh-artifacts/package-lock.json
+          npm audit --omit=dev --audit-level=high --json > ovh-artifacts/npm-audit.json
+          docker pull node:22-bookworm-slim
+          docker image inspect node:22-bookworm-slim --format '{{index .RepoDigests 0}}' > ovh-artifacts/node-image.txt
+      - name: Build exact standalone image without any application secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(cat ovh-artifacts/source-sha.txt)"
+          docker build --file deploy/ovh/Dockerfile --build-arg NODE_IMAGE="$(cat ovh-artifacts/node-image.txt)" --build-arg RELEASE_SHA="$sha" --tag "komplyint-website:$sha" .
+          docker image inspect "komplyint-website:$sha" --format '{{.Id}}' > ovh-artifacts/image-id.txt
+      - name: Verify isolated container and exact release
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(cat ovh-artifacts/source-sha.txt)"
+          docker run -d --name komplyint-ovh-qa --publish 127.0.0.1:18098:3000 --cap-drop ALL --security-opt no-new-privileges --memory 1g --cpus 1 --pids-limit 256 -e KOMPLYINT_RUNTIME_ENV=staging "komplyint-website:$sha"
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:18098/api/release >/dev/null; then break; fi
+            sleep 2
+          done
+          PUBLIC_SITE_URL=http://127.0.0.1:18098 GITHUB_SHA="$sha" RELEASE_EXPECT_HOSTING=ovh RELEASE_EXPECT_PRODUCTION=0 RELEASE_REQUIRE_EXACT_COMMIT=1 node scripts/verify-public-release.mjs
+          cp release-evidence.json ovh-artifacts/
+          docker exec komplyint-ovh-qa id -u | grep -qxv 0
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict'
+          const r=await fetch('http://127.0.0.1:18098/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'migration-test@example.invalid',message:'Synthetic validation without SMTP'})})
+          assert.equal(r.status,503,'No SMTP credentials must fail closed')
+          const j=await r.json()
+          assert.equal(j.ok,false)
+          NODE
+      - name: Package exact image and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha="$(cat ovh-artifacts/source-sha.txt)"
+          docker save "komplyint-website:$sha" | gzip -1 > ovh-artifacts/website-image.tar.gz
+          cp deploy/ovh/stage-image.sh deploy/ovh/Caddyfile.example ovh-artifacts/
+          (cd ovh-artifacts && sha256sum website-image.tar.gz source-sha.txt image-id.txt package-lock.json node-image.txt npm-audit.json release-evidence.json stage-image.sh Caddyfile.example > SHA256SUMS)
+      - name: Retain release evidence and portable image
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: komplyint-ovh-candidate
+          path: ovh-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Stop isolated test container
+        if: always()
+        run: docker rm -f komplyint-ovh-qa || true

@@ -1,0 +1,19 @@
+.git
+# Workflow sources are required by the existing build-time contract tests.
+.vercel
+**/.vercel
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+**/*.env
+**/*.pem
+**/*.key
+**/.npmrc
+**/.netrc
+**/secrets
+**/credentials
+**/site-preview
+**/release-evidence.json
+**/npm-debug.log
+ovh-artifacts
