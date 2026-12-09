@@ -1,5 +1,5 @@
 .git
-.github
+# Workflow sources are required by the existing build-time contract tests.
 .vercel
 **/.vercel
 **/node_modules
