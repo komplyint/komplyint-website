@@ -123,11 +123,10 @@ html.dark .kc-root.kc-atelier-home {
   .kc-root.kc-atelier-home .kc-section-intro .kc-service-grid {gap:24px}
 }
 @media(hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile:hover,
+  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile:hover {transform:translateY(-3px)}
 }
 @media(forced-colors:active) {
   .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile,
-  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile:hover,
-
- .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile::after {display:none}
+  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile:hover {box-shadow:none;border-color:CanvasText}
+  .kc-root.kc-atelier-home .kc-section-intro .kc-service-tile::after {display:none}
 }
