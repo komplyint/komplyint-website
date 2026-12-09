@@ -14,6 +14,7 @@ import ConsultingEngagement from '@/components/ConsultingEngagement'
 import ExpertiseSpotlight from '@/components/ExpertiseSpotlight'
 import {spotlightCopy} from '@/lib/commercial'
 import ServiceCard from '@/components/ServiceCard'
+import FreeBusinessTools, { freeToolsCopy } from '@/components/FreeBusinessTools'
 import SectionIntro from '@/components/SectionIntro'
 import ServiceExplorer from '@/components/ServiceExplorer'
 import ContactForm from '@/components/ContactForm'
@@ -122,6 +123,7 @@ export default function KomplyintWebsite() {
             aria-label={l.navigation}>
             <div className="qh-mobile-menu-head"><span>Komplyint Oy</span><button className="qh-menu-close" type="button" onClick={()=>setMenuOpen(false)}>{l.close} <span aria-hidden="true">×</span></button></div>
             {navPages.map((item) => <span className="qh-nav-entry" key={item}><a href={pathFor(lang, item)} className={page === item ? 'is-current' : ''} aria-current={page === item ? 'page' : undefined}>{t.navigation[item]}</a>{item==='services'&&<details className="qh-service-menu"><summary aria-label={l.categories}>⌄</summary><div className="qh-mega"><span className="qh-mega-eyebrow">{l.chooseService}</span>{services[lang].map((svc,i)=><a key={serviceSlugs[i]} href={pathFor(lang,'services')+'/'+serviceSlugs[i]}><b>{String(i+1).padStart(2,'0')}</b><span>{svc.title}</span><span aria-hidden="true">↗</span></a>)}</div></details>}</span>)}
+            <span className="qh-nav-entry kc-free-nav"><a href={pathFor(lang,'home')+'#free-business-tools'} onClick={()=>setMenuOpen(false)}>{freeToolsCopy[lang].nav}</a></span>
             <div className="qh-mobile-services"><p>{l.serviceAreas}</p>{services[lang].map((svc,i)=><a href={pathFor(lang,'services')+'/'+serviceSlugs[i]} key={serviceSlugs[i]}>{svc.title}<Arrow/></a>)}</div>
             <div className="qh-mobile-utilities">
               <LanguageSwitcher locale={lang} pathname={pathname}/>
@@ -135,7 +137,7 @@ export default function KomplyintWebsite() {
             <button className="kc-mobile-toggle" ref={menuTrigger} type="button" onClick={() => setMenuOpen(!menuOpen)} aria-expanded={menuOpen} aria-controls="komplyint-primary-navigation" aria-label={t.navigation.menu}><span /><span /><span /></button>
           </div>
         </div>
-        <noscript><nav className="qh-nojs-nav" aria-label={l.noScriptNav}>{navPages.map(item=><a href={pathFor(lang,item)} key={item}>{t.navigation[item]}</a>)}<a href={pathFor(lang,'services')}>{t.explore}</a>{languages.map(language=><a key={language.code} href={localizedPath(pathname,language.code)} hrefLang={language.code} lang={language.code}><span aria-hidden="true">{language.flag}</span> {language.name}</a>)}</nav></noscript>
+        <noscript><nav className="qh-nojs-nav" aria-label={l.noScriptNav}>{navPages.map(item=><a href={pathFor(lang,item)} key={item}>{t.navigation[item]}</a>)}<a href={pathFor(lang,'services')}>{t.explore}</a><a href={pathFor(lang,'home')+'#free-business-tools'}>{freeToolsCopy[lang].nav}</a>{languages.map(language=><a key={language.code} href={localizedPath(pathname,language.code)} hrefLang={language.code} lang={language.code}><span aria-hidden="true">{language.flag}</span> {language.name}</a>)}</nav></noscript>
       </header>
 
       <main id="main-content" tabIndex={-1}>
@@ -151,7 +153,7 @@ export default function KomplyintWebsite() {
       <footer className="kc-footer">
         <div className="kc-shell kc-footer-top">
           <div className="kc-footer-brand"><img src="/logo.svg" alt="Komplyint Oy" /><p>{t.footerDescription}</p></div>
-          <div className="kc-footer-links"><strong>{l.site}</strong>{[...navPages,'privacy' as Page,'accessibility' as Page].map(item=><a key={item} href={pathFor(lang,item)}>{t.navigation[item]}</a>)}<a href="/downloads/Komplyint_Service_Documents.zip" download>{l.downloadBrochures}</a></div>
+          <div className="kc-footer-links"><strong>{l.site}</strong>{[...navPages,'privacy' as Page,'accessibility' as Page].map(item=><a key={item} href={pathFor(lang,item)}>{t.navigation[item]}</a>)}<a className="kc-free-footer" href={pathFor(lang,'home')+'#free-business-tools'}>{freeToolsCopy[lang].nav}</a><a href="/downloads/Komplyint_Service_Documents.zip" download>{l.downloadBrochures}</a></div>
           <div className="kc-footer-links"><strong>{l.contact}</strong><a href="mailto:info@komplyint.fi">info@komplyint.fi</a><a href={pathFor(lang,'contact')}>{t.contactButton}</a><span>{l.locationName}</span><span>D‑U‑N‑S® {duns}</span><label className="qh-appearance"><span>{l.appearance}</span><select aria-label={l.appearance} value={appearance} onChange={e=>setTheme(e.target.value as 'dark'|'light'|'system')}><option value="dark">{l.dark}</option><option value="light">{l.light}</option><option value="system">{l.system}</option></select></label></div>
         </div>
         <div className="kc-shell kc-footer-bottom"><span>© {new Date().getFullYear()} {t.footer}</span><span>{t.footerNote}</span></div>
@@ -169,7 +171,7 @@ function Home({lang}:{lang:Lang}) {
           <p className="kc-hero-tag">{t.hero.label}</p>
           <h1>{t.hero.title}</h1>
           <p className="kc-hero-lead">{t.hero.text}</p>
-          <div className="kc-hero-buttons"><a className="kc-button kc-button-primary" href={pathFor(lang,'contact')}>{t.contactButton}<Arrow /></a><a className="kc-button kc-button-ghost" href={pathFor(lang,'services')}>{t.explore}<span aria-hidden="true">↓</span></a></div><a className="kc-hero-brochure-link" href={spotlightCopy[lang].pdfFile} download={spotlightCopy[lang].pdfName}>{spotlightCopy[lang].actionDownload}<span aria-hidden="true">↓</span></a>
+          <div className="kc-hero-buttons"><a className="kc-button kc-button-primary" href={pathFor(lang,'contact')}>{t.contactButton}<Arrow /></a><a className="kc-button kc-button-ghost" href={pathFor(lang,'services')}>{t.explore}<span aria-hidden="true">↓</span></a></div><div className="kc-hero-resources"><a className="kc-free-tools-jump" href="#free-business-tools">{freeToolsCopy[lang].jump}<Arrow /></a><a className="kc-hero-brochure-link" href={spotlightCopy[lang].pdfFile} download={spotlightCopy[lang].pdfName}>{spotlightCopy[lang].actionDownload}<span aria-hidden="true">↓</span></a></div>
         </div>
       </div>
       <VideoHero lang={lang}/>
@@ -183,6 +185,7 @@ function Home({lang}:{lang:Lang}) {
       <div className="kc-moreline"><span>{ui[lang].otherServices}</span><a href={pathFor(lang,'contact')}>{t.contactButton} <Arrow /></a></div>
     </div></section>
 
+    <FreeBusinessTools lang={lang}/>
     <DeliveryLab lang={lang}/>
     <FeaturedWork lang={lang}/>
     <ExpertiseSpotlight lang={lang}/>

@@ -5,9 +5,9 @@ import { writeFile } from 'node:fs/promises'
 // These rendered-page checks are exercised against the real Next.js build in CI.
 // Mock fixtures alone cannot detect copy that has drifted from the website.
 export const REQUIRED_PAGES = [
-  ['/', ['Ohjelmistokehitystä, testausta ja toimivia integraatioita.', 'Ohjelmistokehitys, data ja digipalvelut samasta paikasta.', 'info@komplyint.fi']],
-  ['/en', ['Software development, testing and reliable integrations.', 'Explore services']],
-  ['/sv', ['Programutveckling, testning och fungerande integrationer.', 'Se våra tjänster']],
+  ['/', ['Ohjelmistokehitystä, testausta ja toimivia integraatioita.', 'Ohjelmistokehitys, data ja digipalvelut samasta paikasta.', 'info@komplyint.fi', 'Maksuttomat työkalut yrityksesi arkeen.', 'https://lasku.komplyint.fi/']],
+  ['/en', ['Software development, testing and reliable integrations.', 'Explore services', 'Free tools for everyday business.', 'https://lasku.komplyint.fi/']],
+  ['/sv', ['Programutveckling, testning och fungerande integrationer.', 'Se våra tjänster', 'Kostnadsfria verktyg för företagets vardag.', 'https://lasku.komplyint.fi/']],
   ['/sv/services', ['Hitta en tjänst som passar ert behov.']],
   ['/sv/services/data-reporting', ['Excel, data och rapportering', 'Vad som ingår']],
   ['/sv/work', ['Exempel på hur vi kan hjälpa till.', 'Rätta fel och vidareutveckla en applikation', 'Få en systemintegration att fungera bättre', 'Testa programvaran före en ny version']],
