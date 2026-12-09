@@ -4,11 +4,11 @@ import {
   verifyPublicRelease, REQUIRED_DOWNLOADS, REQUIRED_PAGES, REQUIRED_MEDIA,
 } from '../scripts/verify-public-release.mjs'
 
-function fakeResponse(path,{commit='abc123',stale=false,missing=[],badDownload=false,badMedia=false,badLocale=false,badDesign=false}={}){
+function fakeResponse(path,{commit='abc123',stale=false,missing=[],badDownload=false,badMedia=false,badLocale=false,badDesign=false,hosting='ovh',presentation='charcoal-atelier-v1.0',production=false}={}){
   if(missing.includes(path))return new Response('Not Found',{status:404})
   if(path==='/api/release')return Response.json({
     site:'Komplyint Oy',contract:'komplyint-handbook-2026-10-25',commit,
-    design:badDesign?'legacy-forest-green':'charcoal-precision-v1.2.0',
+    design:badDesign?'legacy-forest-green':'charcoal-precision-v1.2.0',hosting,presentation,production,
   })
   const download=REQUIRED_DOWNLOADS.find(row=>row[0]===path)
   if(download){
@@ -92,4 +92,21 @@ test('stale green design cannot pass production attestation even when its copy a
   const result=await verifyPublicRelease({fetcher:fetcher({badDesign:true})})
   assert.equal(result.pass,false)
   assert.match(result.problems.join(' '),/outdated green design/)
+})
+
+test('OVH strict mode rejects missing attestation instead of accepting an unknown commit',async()=>{
+  for(const opts of [{commit:null},{commit:'old-commit'}]){
+    const result=await verifyPublicRelease({fetcher:fetcher(opts),expectedCommit:'new-commit',expectedHosting:'ovh',requireExactCommit:true})
+    assert.equal(result.pass,false)
+  }
+  assert.equal((await verifyPublicRelease({fetcher:fetcher(),expectedHosting:'ovh',requireExactCommit:true})).pass,false)
+})
+test('OVH strict mode requires host, presentation and runtime environment',async()=>{
+  for(const opts of [{hosting:'vercel'},{presentation:'old'},{production:true}]){
+    const result=await verifyPublicRelease({fetcher:fetcher(opts),expectedCommit:'abc123',expectedHosting:'ovh',expectedProduction:false,requireExactCommit:true})
+    assert.equal(result.pass,false)
+  }
+  const accepted=await verifyPublicRelease({fetcher:fetcher(),expectedCommit:'abc123',expectedHosting:'ovh',expectedProduction:false,requireExactCommit:true})
+  assert.equal(accepted.pass,true)
+  assert.equal(accepted.commitVerified,true)
 })

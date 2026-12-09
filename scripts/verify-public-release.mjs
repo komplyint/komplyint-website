@@ -51,6 +51,9 @@ export async function verifyPublicRelease({
   origin='https://www.komplyint.fi',
   fetcher=fetch,
   expectedCommit='',
+  requireExactCommit=false,
+  expectedHosting='',
+  expectedProduction,
 }={}) {
   const problems=[]
   const checks=[]
@@ -84,9 +87,15 @@ export async function verifyPublicRelease({
     assert.equal(info.design,'charcoal-precision-v1.2.0',
       'outdated green design is still deployed; charcoal design release attestation missing')
     releaseCommit=typeof info.commit==='string'?info.commit:null
-    if(expectedCommit && releaseCommit){
+    if(requireExactCommit)assert.ok(expectedCommit && releaseCommit,'exact commit is required for OVH release')
+    if(expectedCommit && (releaseCommit || requireExactCommit)){
       assert.equal(releaseCommit,expectedCommit,'deployed commit differs from main')
     }
+    if(expectedHosting){
+      assert.equal(info.hosting,expectedHosting,'wrong hosting target')
+      assert.equal(info.presentation,'charcoal-atelier-v1.0','Atelier presentation not verified')
+    }
+    if(expectedProduction!==undefined)assert.equal(info.production,expectedProduction,'wrong runtime environment')
   })
   for(const [path,phrases] of REQUIRED_PAGES){
     await checked('page '+path,path,async response=>{
@@ -131,9 +140,12 @@ async function main(){
   const origin=process.env.PUBLIC_SITE_URL||'https://www.komplyint.fi'
   const expectedCommit=process.env.GITHUB_SHA||''
   const attempts=Math.max(1,Math.min(12,Number(process.env.RELEASE_VERIFY_ATTEMPTS)||1))
+  const expectedHosting=process.env.RELEASE_EXPECT_HOSTING||''
+  const requireExactCommit=process.env.RELEASE_REQUIRE_EXACT_COMMIT==='1'||expectedHosting==='ovh'
+  const expectedProduction=process.env.RELEASE_EXPECT_PRODUCTION==='1'?true:process.env.RELEASE_EXPECT_PRODUCTION==='0'?false:undefined
   let result
   for(let i=1;i<=attempts;i++){
-    result=await verifyPublicRelease({origin,expectedCommit})
+    result=await verifyPublicRelease({origin,expectedCommit,requireExactCommit,expectedHosting,expectedProduction})
     if(result.pass)break
     console.error('Attempt '+i+'/'+attempts+' failed: '+result.problems.join(' | '))
     if(i<attempts)await new Promise(resolve=>setTimeout(resolve,6000))
