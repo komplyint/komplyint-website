@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   icons: { icon: '/favicon.svg' },
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode
@@ -42,7 +42,7 @@ export default function RootLayout({
   // F07/T12: locale must be correct in *server HTML*, not only after React hydrates.
   // Middleware always overrides the incoming locale header; client navigation is
   // still handled by LangSetter after a language switch.
-  const headerLocale = headers().get('x-komplyint-locale') || ''
+  const headerLocale = (await headers()).get('x-komplyint-locale') || ''
   const locale = isLocale(headerLocale) ? headerLocale : defaultLocale
   return (
     <html lang={locale} className="dark" suppressHydrationWarning>

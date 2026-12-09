@@ -1,6 +1,6 @@
 import { pageMetadata } from '@/lib/route-meta'
 export const dynamicParams=false
-export function generateMetadata({params}:{params:{slug:string}}){return pageMetadata('fi','services',params.slug)}
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}){return pageMetadata('fi','services',(await params).slug)}
 import { serviceSlugs } from '@/lib/commercial'
 export { default } from '../../page'
 export function generateStaticParams(){ return serviceSlugs.map(slug=>({slug})) }
