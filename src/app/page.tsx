@@ -101,7 +101,7 @@ export default function KomplyintWebsite() {
 
 
   return (
-    <div className="kc-root">
+    <div className={page === 'home' ? "kc-root kc-atelier-home" : "kc-root"}>
       <a href="#main-content" className="kc-skip">{l.skip}</a>
       <div className="kc-topbar">
         <div className="kc-shell kc-topbar-inner">

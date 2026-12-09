@@ -32,6 +32,9 @@ try{
    for(let i=0;i<6;i++){
     const card=cards.nth(i)
     assert.equal(await card.evaluate(el=>el.tagName),'A','One semantic service destination')
+    const elevation=await card.evaluate(el=>({shadow:getComputedStyle(el).boxShadow,ring:getComputedStyle(el,'::after').pointerEvents,gap:getComputedStyle(el.parentElement).gap}))
+    assert.notEqual(elevation.shadow,'none','Existing service card has elevated surface')
+    assert.equal(elevation.ring,'none','Physical rim must not intercept clicks')
     assert.equal(await card.locator('a,button,select,input,[role="button"]').count(),0,'No nested interactive controls')
     const href=await card.getAttribute('href')
     assert.ok(href?.startsWith(f.locale==='fi'?'/services/':'/'+f.locale+'/services/'),f.locale+' service URL '+href)

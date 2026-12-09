@@ -1,0 +1,56 @@
+{
+  "version": "1.2.0",
+  "authority": "Owner direction 2026-12-09; WEB-ATELIER-001 and WEB-ATELIER-002; approved business strategy KOMP-GROWTH-001",
+  "family": {
+    "black": "#0B0B0B",
+    "white": "#FFFFFF",
+    "green": "#36764F",
+    "greenOnDark": "#91C7A2",
+    "lightCanvas": "#F7F6F2",
+    "darkCanvas": "#101012",
+    "darkSurface": "#212123",
+    "radius": 24,
+    "spacing": {
+      "desktop": 32,
+      "mobile": 24
+    },
+    "motionMs": 150,
+    "signature": "Small green detail with original Komplyint wordmark/name; never a competing large green surface"
+  },
+  "products": {
+    "komplyint": {
+      "name": "Komplyint",
+      "primary": "#0B0B0B",
+      "surface": "#FFFFFF",
+      "accent": "#36764F",
+      "darkPrimary": "#F5F5F4",
+      "direction": "Black/graphite-led corporate identity, 75-85% neutral target in dark mode"
+    },
+    "komplasku": {
+      "name": "Komplasku",
+      "primary": "#425D83",
+      "surface": "#FFFFFF",
+      "accent": "#36764F",
+      "darkPrimary": "#ABC4EF",
+      "direction": "Slate blue for portal discovery, preserve qualified current app theme until separately adopted"
+    },
+    "kompconnect": {
+      "name": "Kompconnect",
+      "primary": "#0A66C2",
+      "surface": "#FFFFFF",
+      "accent": "#36764F",
+      "darkPrimary": "#8DC3FF",
+      "direction": "Blue and white first; restrained graphite and green, original brand/icon, no LinkedIn logos/assets"
+    },
+    "kompscope": {
+      "name": "Kompscope",
+      "primary": "#527D65",
+      "surface": "#FFFFFF",
+      "accent": "#36764F",
+      "darkPrimary": "#A4DDBA",
+      "direction": "One sustainability app using qualified TodiScope/VeriScope components; no competing public brands"
+    }
+  },
+  "interaction": "Actionable card is one semantic link or button, whole surface clickable, explicit destination/action, keyboard and touch, no nested interactive controls, real response, reduced motion; informational content is not falsely clickable",
+  "release": "Publish only verified working destinations. No inactive product cards. Every functional slice must meet applicable METRICS-FIRST-001, privacy, CI and release gates."
+}
