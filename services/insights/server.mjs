@@ -9,9 +9,14 @@ import { verifyKomplyintAdmin } from './admin-access.mjs'
 import { createOidcAdmin, logo } from './oidc-admin.mjs'
 
 const headers={'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()'}
-function send(res,status,value,contentType='application/json; charset=utf-8'){
+function send(res,status,value,contentType='application/json; charset=utf-8',pageKind=''){
   const body=contentType.startsWith('application/json')?JSON.stringify(value):value
-  res.writeHead(status,{...headers,'Content-Type':contentType,'Content-Length':Buffer.byteLength(body)})
+  // Same-origin form navigation must retain a real Origin header; cross-origin
+  // referrers remain forbidden. Only the identity entry may follow a form
+  // redirect to our single pinned HTTPS issuer. API/callback defaults stay strict.
+  const pageHeaders=pageKind==='identity'||pageKind==='admin'?{'Referrer-Policy':'same-origin'}:{}
+  if(pageKind==='identity')pageHeaders['Content-Security-Policy']=headers['Content-Security-Policy'].replace("form-action 'self';","form-action 'self' https://auth.komplyint.fi;")
+  res.writeHead(status,{...headers,...pageHeaders,'Content-Type':contentType,'Content-Length':Buffer.byteLength(body)})
   res.end(body)
 }
 const deny=(res,status=404)=>send(res,status,{ok:false,error:'not_available'})
@@ -72,7 +77,7 @@ export function createInsightsServer({store,grants,environment,adminOptions={},c
         try{filters=readFilters(url,environment)}catch{return send(res,400,{ok:false,error:'invalid_filter'})}
         const data=store.summary(filters,grants,clock())
         if(url.pathname.endsWith('/data'))return send(res,200,data)
-        return send(res,200,renderDashboard(data,{signOut:authMode==='oidc'}),'text/html; charset=utf-8')
+        return send(res,200,renderDashboard(data,{signOut:authMode==='oidc'}),'text/html; charset=utf-8','admin')
       }
       return deny(res)
     }catch{if(!res.headersSent)send(res,503,{ok:false,error:'service_unavailable'});else res.end()}

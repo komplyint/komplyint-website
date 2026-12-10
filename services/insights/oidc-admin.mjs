@@ -75,25 +75,25 @@ export function createOidcAdmin({env=process.env,clock=Date.now,fetchImpl=fetch,
     if(cookies.length)res.setHeader('Set-Cookie',cookies)
     return send(res,303,'','text/plain; charset=utf-8')
   }
-  function failed(res,send,status=403){audit('login_denied');return send(res,status,page(true),'text/html; charset=utf-8')}
+  function failed(res,send,status=403){audit('login_denied');return send(res,status,page(true),'text/html; charset=utf-8','identity')}
   async function handle(req,res,url,send,deny){
     if(req.headers.host!=='admin.komplyint.fi')return deny(res)
     if(req.method==='GET'&&(url.pathname==='/auth/sign-in'||url.pathname==='/auth/logged-out')&&!url.search){
-      return send(res,200,page(),'text/html; charset=utf-8')
+      return send(res,200,page(),'text/html; charset=utf-8','identity')
     }
     if(req.method==='POST'&&url.pathname==='/auth/login'&&!url.search){
       req.resume()
       if(req.headers.origin!==ADMIN_ORIGIN)return deny(res,403)
       prune()
       const old=cookie(req,FLOW);if(old)flows.delete(sha(old))
-      if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8')
+      if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8','identity')
       revoke(req)
       try{
         const c=await config()
-        if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8')
+        if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8','identity')
         const token=random(),state=client.randomState(),nonce=client.randomNonce(),verifier=client.randomPKCECodeVerifier()
         const challenge=await client.calculatePKCECodeChallenge(verifier)
-        if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8')
+        if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8','identity')
         const to=client.buildAuthorizationUrl(c,{redirect_uri:REDIRECT,scope:'openid email',response_type:'code',code_challenge:challenge,code_challenge_method:'S256',state,nonce,prompt:'login',max_age:'300'})
         flows.set(sha(token),{state,nonce,verifier,until:clock()+FLOW_TTL})
         audit('login_started')

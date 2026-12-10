@@ -42,8 +42,14 @@ try{
     assert.doesNotMatch(await page.locator('body').innerText(),/ZITADEL|Cloudflare/)
     assert.equal(await page.locator('form').getAttribute('action'),'/auth/login')
     await page.screenshot({path:'insights-visual/identity-'+name+'.png',fullPage:true})
-    await page.getByRole('button',{name:'Continue securely'}).click()
-    await page.waitForURL('https://auth.komplyint.fi/oauth/v2/authorize**')
+    const messages=[]
+    page.on('console',m=>{if(m.type()==='error')messages.push(m.text())})
+    const responsePromise=page.waitForResponse(r=>r.url()===localOrigin+'/auth/login'&&r.request().method()==='POST',{timeout:10000})
+    await page.getByRole('button',{name:'Continue securely'}).click({noWaitAfter:true})
+    const response=await responsePromise
+    assert.equal(response.status(),303,'real form POST must redirect; browser errors: '+messages.join(' | '))
+    assert.equal(new URL(response.headers()['location']).origin,ISSUER)
+    await page.waitForURL(u=>u.origin===ISSUER&&u.pathname==='/oauth/v2/authorize',{timeout:10000})
     assert.ok(authRequest);assert.equal(authRequest.searchParams.get('client_id'),env.KOMP_INSIGHTS_OIDC_CLIENT_ID)
     assert.equal(authRequest.searchParams.get('redirect_uri'),ADMIN_ORIGIN+'/auth/callback')
     assert.equal(authRequest.searchParams.get('code_challenge_method'),'S256')
