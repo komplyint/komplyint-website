@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { generateKeyPairSync, createSign, createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import http from 'node:http'
 import { createInsightsServer } from '../server.mjs'
 import { openStore } from '../store.mjs'
 import { ADMIN_ORIGIN, ISSUER, readOidcConfig } from '../oidc-admin.mjs'
@@ -41,7 +42,7 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
       assert.equal(body.get('redirect_uri'),ADMIN_ORIGIN+'/auth/callback')
       assert.equal(createHash('sha256').update(body.get('code_verifier')).digest('base64url'),pending.searchParams.get('code_challenge'))
       const t=Math.floor(Date.now()/1000)
-      const claims={iss:ISSUER,sub:mode==='outsider'?'other-user':env.KOMP_INSIGHTS_OWNER_SUBJECT,aud:mode==='wrong-aud'?'other-client':env.KOMP_INSIGHTS_OIDC_CLIENT_ID,iat:t,exp:t+600,auth_time:t-2,nonce:mode==='wrong-nonce'?'other':pending.searchParams.get('nonce'),amr:mode==='no-mfa'?['pwd']:['pwd','mfa']}
+      const claims={iss:ISSUER,sub:mode==='outsider'?'other-user':env.KOMP_INSIGHTS_OWNER_SUBJECT,aud:mode==='wrong-aud'?'other-client':env.KOMP_INSIGHTS_OIDC_CLIENT_ID,azp:mode==='wrong-azp'?'other-client':env.KOMP_INSIGHTS_OIDC_CLIENT_ID,iat:t,exp:t+600,auth_time:t-2,nonce:mode==='wrong-nonce'?'other':pending.searchParams.get('nonce'),amr:mode==='no-mfa'?['pwd']:['pwd','mfa']}
       return Response.json({access_token:'fixture-access',token_type:'Bearer',expires_in:600,id_token:signed(claims,mode==='forged'?other:privateKey)})
     }
     if(u.href===metadata.userinfo_endpoint)return Response.json({sub:mode==='wrong-sub'?'other-user':env.KOMP_INSIGHTS_OWNER_SUBJECT,email:env.KOMP_INSIGHTS_OWNER_EMAIL,email_verified:mode!=='unverified'})
@@ -51,7 +52,19 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
   const server=createInsightsServer({store,grants:[],environment:'staging',clock:()=>now,adminOptions:{env,oidcFetchImpl:provider,audit:e=>audit.push(e)}})
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   const origin='http://127.0.0.1:'+server.address().port
-  const request=(path,opts={})=>fetch(origin+path,{...opts,redirect:'manual',headers:{host:'admin.komplyint.fi',...opts.headers}})
+  // Node's Fetch normalizes Host to the loopback URL. Use real node:http
+  // requests with the production vhost, exactly as Caddy would forward them.
+  // This is a fixture transport correction, not a relaxation of the app guard.
+  const request=(path,opts={})=>new Promise((resolve,reject)=>{
+    const req=http.request(origin+path,{method:opts.method||'GET',headers:{host:'admin.komplyint.fi',...opts.headers}},res=>{
+      const chunks=[];res.on('data',x=>chunks.push(x));res.on('error',reject);res.on('end',()=>{
+        const headers=new Headers()
+        for(let i=0;i<res.rawHeaders.length;i+=2)headers.append(res.rawHeaders[i],res.rawHeaders[i+1])
+        resolve(new Response(Buffer.concat(chunks),{status:res.statusCode,headers}))
+      })
+    })
+    req.on('error',reject);req.end(opts.body)
+  })
   const post=(path,c='',o=ADMIN_ORIGIN)=>request(path,{method:'POST',headers:{Origin:o,...(c?{Cookie:c}:{})}})
   const get=(path,c='')=>request(path,{headers:c?{Cookie:c}:{}})
   const start=async()=>{
@@ -66,6 +79,7 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
   }
   const cb=(state=pending.searchParams.get('state'))=>'/auth/callback?code=fixture-code&state='+encodeURIComponent(state)
   try{
+    assert.equal((await request('/admin/analytics',{headers:{host:'wrong.invalid'}})).status,404)
     assert.equal((await get('/admin/analytics')).status,303)
     assert.equal((await get('/admin/analytics/data')).status,404)
     assert.equal((await request('/admin/analytics/data',{headers:{'cf-access-authenticated-user-email':env.KOMP_INSIGHTS_OWNER_EMAIL,'cf-access-jwt-assertion':'forged'}})).status,404)
@@ -75,7 +89,8 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
     const asset=await get('/brand/komplyint.svg');assert.equal(asset.status,200);assert.equal(hash(Buffer.from(await asset.arrayBuffer())),'6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c')
     let flow=await start()
     assert.equal((await get(cb(),'' )).status,403)
-    assert.equal((await get(cb('wrong'),flow)).status,403);assert.equal(exchanges,0)
+    assert.equal((await get(cb('wrong'),flow)).status,403)
+    assert.equal((await get(cb('é'.repeat(pending.searchParams.get('state').length)),flow)).status,403);assert.equal(exchanges,0)
     const done=await get(cb(),flow);assert.equal(done.status,303);assert.equal(done.headers.get('location'),'/admin/analytics')
     const session=cookie(done,SESSION);assert.match(done.headers.getSetCookie().join(' '),/Secure; HttpOnly; SameSite=Lax/)
     assert.equal((await get(cb(),flow)).status,403,'callback replay')
@@ -86,7 +101,7 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
     assert.equal((await get('/admin/analytics/data',session)).status,200)
     assert.equal((await post('/auth/logout',session)).status,303)
     assert.equal((await get('/admin/analytics/data',session)).status,404)
-    for(const failure of ['outsider','wrong-aud','wrong-nonce','no-mfa','forged','wrong-sub','unverified']){
+    for(const failure of ['outsider','wrong-aud','wrong-azp','wrong-nonce','no-mfa','forged','wrong-sub','unverified']){
       mode=failure;flow=await start();const r=await get(cb(),flow)
       assert.equal(r.status,403,failure);assert.ok(!r.headers.getSetCookie().some(c=>c.startsWith(SESSION+'=')&&!c.includes('Max-Age=0')),failure)
     }

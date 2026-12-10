@@ -31,7 +31,9 @@ jobs:
           npm install --no-save playwright --no-audit --no-fund
           npx playwright install --with-deps chromium
       - name: Verify signed dashboard in desktop and mobile browsers
-        run: node services/insights/tests/dashboard.browser.mjs
+        run: |
+          node services/insights/tests/dashboard.browser.mjs
+          node services/insights/tests/identity.browser.mjs
       - name: Attach synthetic dashboard visual evidence
         if: always()
         uses: actions/upload-artifact@v4

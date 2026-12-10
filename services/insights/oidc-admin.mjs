@@ -11,7 +11,7 @@ const FLOW_TTL=5*60*1000, SESSION_TTL=15*60*1000, IDLE_TTL=5*60*1000
 const ID=/^[A-Za-z0-9._:-]{1,256}$/, EMAIL=/^[^@\s,]+@[^@\s,]+\.[^@\s,]+$/
 const sha=v=>createHash('sha256').update(v).digest('hex')
 const random=()=>randomBytes(32).toString('base64url')
-const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
+const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&/^[A-Za-z0-9_-]+$/.test(a)&&/^[A-Za-z0-9_-]+$/.test(b)&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
 const css=readFileSync(new URL('./identity.css',import.meta.url),'utf8')
 export const logo=readFileSync(new URL('./komplyint-logo.svg',import.meta.url),'utf8')
 export function readOidcConfig(env=process.env){
@@ -29,6 +29,7 @@ function cookie(req,name){
 const setCookie=(name,value,ms)=>name+'='+value+'; Path=/; Max-Age='+Math.max(0,Math.floor(ms/1000))+'; Secure; HttpOnly; SameSite=Lax'
 const clear=name=>setCookie(name,'',0)
 const verified=(settings,claims,info)=>!!claims&&claims.iss===ISSUER&&claims.sub===settings.subject&&
+  (claims.azp===undefined||claims.azp===settings.clientId)&&(!Array.isArray(claims.aud)||claims.aud.length===1||claims.azp===settings.clientId)&&
   Array.isArray(claims.amr)&&claims.amr.includes('mfa')&&!!info&&info.sub===settings.subject&&
   info.email_verified===true&&typeof info.email==='string'&&info.email.trim().toLowerCase()===settings.email
 function page(failed=false){
