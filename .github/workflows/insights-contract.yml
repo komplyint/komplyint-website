@@ -19,7 +19,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run real database, signed authorization and HTTP contracts
+      - name: Resolve and audit exact Insights protocol library dependencies
+        run: |
+          npm install --prefix services/insights --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit --prefix services/insights --omit=dev --audit-level=high
+          npm ci --prefix services/insights --ignore-scripts --no-audit --no-fund
+      - name: Run real database, signed authorization, branded OIDC and HTTP contracts
         run: node --test services/insights/tests/*.test.mjs
       - name: Install existing browser-test harness
         run: |
@@ -52,7 +57,8 @@ jobs:
           docker exec insights-qa id -u | grep -qxv 0
           docker image inspect "komplyint-insights:$sha" --format '{{.Id}}' > insights-artifacts/image-id.txt
           docker save "komplyint-insights:$sha" | gzip -1 > insights-artifacts/insights-image.tar.gz
-          (cd insights-artifacts && sha256sum source-sha.txt image-id.txt insights-image.tar.gz > SHA256SUMS)
+          cp services/insights/package-lock.json insights-artifacts/
+          (cd insights-artifacts && sha256sum source-sha.txt image-id.txt insights-image.tar.gz package-lock.json > SHA256SUMS)
       - name: Stop isolated container
         if: always()
         run: docker rm -f insights-qa || true

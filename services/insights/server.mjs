@@ -6,8 +6,9 @@ import { loadGrants, authenticateProducer, eventError, readFilters } from './con
 import { openStore } from './store.mjs'
 import { renderDashboard } from './dashboard.mjs'
 import { verifyKomplyintAdmin } from './admin-access.mjs'
+import { createOidcAdmin, logo } from './oidc-admin.mjs'
 
-const headers={'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()'}
+const headers={'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()'}
 function send(res,status,value,contentType='application/json; charset=utf-8'){
   const body=contentType.startsWith('application/json')?JSON.stringify(value):value
   res.writeHead(status,{...headers,'Content-Type':contentType,'Content-Length':Buffer.byteLength(body)})
@@ -32,11 +33,16 @@ function boundedBody(req,limit=2048){
 }
 export function createInsightsServer({store,grants,environment,adminOptions={},clock=Date.now,maxPerMinute=120}){
   const limits=new Map()
+  const env=adminOptions.env||process.env
+  const authMode=env.KOMP_INSIGHTS_AUTH_MODE||'cloudflare'
+  const oidc=authMode==='oidc'?createOidcAdmin({env,clock,fetchImpl:adminOptions.oidcFetchImpl||fetch,audit:adminOptions.audit}):null
   const server=http.createServer({requestTimeout:10000,headersTimeout:7000,maxHeaderSize:24576},async(req,res)=>{
     try{
       const url=new URL(req.url,'http://insights.invalid')
       if(url.origin!=='http://insights.invalid'||req.url.startsWith('//'))return deny(res,400)
       if(req.method==='GET'&&url.pathname==='/healthz'&&!url.search)return send(res,200,{ok:true})
+      if(req.method==='GET'&&url.pathname==='/brand/komplyint.svg'&&!url.search)return send(res,200,logo,'image/svg+xml')
+      if(url.pathname.startsWith('/auth/'))return oidc?await oidc.handle(req,res,url,send,deny):deny(res)
       if(req.method==='POST'&&url.pathname==='/_ingest/v1/events'&&!url.search){
         const now=clock()
         const g=authenticateProducer(req.headers.authorization,grants,now)
@@ -57,13 +63,16 @@ export function createInsightsServer({store,grants,environment,adminOptions={},c
       if(req.method==='GET'&&['/admin','/admin/analytics','/admin/analytics/data'].includes(url.pathname)){
         // The same server-side signed origin verification used by the existing
         // private-admin candidate. Never trust a forwarded email or query identity.
-        const principal=await verifyKomplyintAdmin(req.headers['cf-access-jwt-assertion']||'',{...adminOptions,now:clock()})
-        if(!principal)return deny(res)
+        const principal=authMode==='oidc'?(req.headers.host==='admin.komplyint.fi'?oidc?.principal(req):null):authMode==='cloudflare'?await verifyKomplyintAdmin(req.headers['cf-access-jwt-assertion']||'',{...adminOptions,now:clock()}):null
+        if(!principal){
+          if(oidc&&req.headers.host==='admin.komplyint.fi'&&!url.pathname.endsWith('/data')){res.setHeader('Location','/auth/sign-in');return send(res,303,'','text/plain; charset=utf-8')}
+          return deny(res)
+        }
         let filters
         try{filters=readFilters(url,environment)}catch{return send(res,400,{ok:false,error:'invalid_filter'})}
         const data=store.summary(filters,grants,clock())
         if(url.pathname.endsWith('/data'))return send(res,200,data)
-        return send(res,200,renderDashboard(data),'text/html; charset=utf-8')
+        return send(res,200,renderDashboard(data,{signOut:authMode==='oidc'}),'text/html; charset=utf-8')
       }
       return deny(res)
     }catch{if(!res.headersSent)send(res,503,{ok:false,error:'service_unavailable'});else res.end()}
