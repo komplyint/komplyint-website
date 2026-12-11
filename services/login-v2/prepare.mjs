@@ -39,7 +39,10 @@ for(const name of readdirSync(locales).filter(n=>n.endsWith('.json')).sort()){
   if(dirty)install(p,Buffer.from(JSON.stringify(j,null,2)+'\n'))
 }
 install('apps/login/public/komplyint/LICENSE-login.txt',license)
-const actual=git('status','--porcelain','--untracked-files=all').split('\n').filter(Boolean).map(s=>s.slice(3)).sort()
+// NUL-delimited raw porcelain preserves the leading space in an unstaged M.
+// Never trim the complete status output before removing its status columns.
+const rawStatus=execFileSync('git',['-C',target,'status','--porcelain=v1','-z','--untracked-files=all'],{encoding:'utf8'})
+const actual=rawStatus.split('\0').filter(Boolean).map(s=>{if(![' M ','?? '].includes(s.slice(0,3)))throw Error('Unexpected change type: '+s.slice(0,3));return s.slice(3)}).sort()
 const expected=changed.map(x=>x.path).sort()
 if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('Unexpected changed files: '+actual.join(','))
 // Runtime/security handlers, lockfiles and package manifests must remain byte-identical.
