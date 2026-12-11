@@ -25,14 +25,40 @@ await new Promise(r=>relay.listen(0,'127.0.0.1',r));localOrigin='http://127.0.0.
 let browser
 try{
   mkdirSync('insights-visual',{recursive:true})
-  browser=await chromium.launch()
+  // Never send synthetic OAuth parameters to a real provider. DNS is disabled
+  // except loopback, and every external page request is handled by CDP.
+  browser=await chromium.launch({args:['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']})
   for(const [name,width,height] of [['desktop',1440,1000],['mobile',320,760]]){
-    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'})
-    let authRequest
-    await page.route('https://auth.komplyint.fi/**',async route=>{
-      const u=new URL(route.request().url());assert.equal(u.pathname,'/oauth/v2/authorize');authRequest=u
-      await route.fulfill({status:200,contentType:'text/plain',body:'Synthetic provider endpoint — no actual sign-in'})
+    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'})
+    const authRequests=[],interceptionErrors=[]
+    const marker='Synthetic provider endpoint — no actual sign-in'
+    // Playwright's route handler covers only the initial redirect-chain URL.
+    // CDP Fetch reports each redirect hop independently before network access.
+    const cdp=await page.context().newCDPSession(page)
+    cdp.on('Fetch.requestPaused',async event=>{
+      const {requestId,request}=event
+      try{
+        const u=new URL(request.url)
+        if(u.origin===localOrigin){
+          await cdp.send('Fetch.continueRequest',{requestId})
+        }else if(u.origin===ISSUER&&u.pathname==='/oauth/v2/authorize'&&request.method==='GET'){
+          authRequests.push(u)
+          await cdp.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[
+            {name:'Content-Type',value:'text/plain; charset=utf-8'},
+            {name:'Cache-Control',value:'no-store'}
+          ],body:Buffer.from(marker).toString('base64')})
+        }else if(u.origin===ISSUER&&u.pathname==='/favicon.ico'){
+          await cdp.send('Fetch.fulfillRequest',{requestId,responseCode:204})
+        }else{
+          interceptionErrors.push('Unexpected browser network destination: '+u.origin+u.pathname)
+          await cdp.send('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'})
+        }
+      }catch(error){
+        interceptionErrors.push(error.message)
+        await cdp.send('Fetch.failRequest',{requestId,errorReason:'BlockedByClient'}).catch(()=>{})
+      }
     })
+    await cdp.send('Fetch.enable',{patterns:[{urlPattern:'*',requestStage:'Request'}]})
     assert.equal((await page.goto(localOrigin+'/admin/analytics')).status(),200)
     assert.ok(page.url().endsWith('/auth/sign-in'))
     assert.ok(await page.getByRole('heading',{name:'Sign in to Insights.'}).isVisible())
@@ -50,9 +76,20 @@ try{
     assert.equal(response.status(),303,'real form POST must redirect; browser errors: '+messages.join(' | '))
     assert.equal(new URL(response.headers()['location']).origin,ISSUER)
     await page.waitForURL(u=>u.origin===ISSUER&&u.pathname==='/oauth/v2/authorize',{timeout:10000})
-    assert.ok(authRequest);assert.equal(authRequest.searchParams.get('client_id'),env.KOMP_INSIGHTS_OIDC_CLIENT_ID)
+    // A changed URL alone is insufficient: require the actual synthetic
+    // document, a single intercepted GET and the complete PKCE parameters.
+    await page.getByText(marker,{exact:true}).waitFor({state:'visible',timeout:10000})
+    assert.deepEqual(interceptionErrors,[])
+    assert.equal(authRequests.length,1)
+    const [authRequest]=authRequests
+    assert.equal(authRequest.href,response.headers()['location'])
+    assert.equal(authRequest.searchParams.get('client_id'),env.KOMP_INSIGHTS_OIDC_CLIENT_ID)
     assert.equal(authRequest.searchParams.get('redirect_uri'),ADMIN_ORIGIN+'/auth/callback')
     assert.equal(authRequest.searchParams.get('code_challenge_method'),'S256')
+    assert.equal(authRequest.searchParams.get('response_type'),'code')
+    assert.ok(authRequest.searchParams.get('state'))
+    assert.ok(authRequest.searchParams.get('nonce'))
+    assert.match(authRequest.searchParams.get('code_challenge'),/^[A-Za-z0-9_-]{43}$/)
     await page.close()
   }
   console.log('PASS: exact official brand on 1440/320px sign-in, no overflow/vendor text; real form initiates OIDC PKCE to fixture provider')
