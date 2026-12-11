@@ -59,6 +59,22 @@ jobs:
       - name: Build upstream Login V2 using its own build target
         working-directory: upstream
         run: pnpm nx run --nxBail @zitadel/login:build --skip-nx-cache
+      - name: Place exact public assets beside the nested standalone server
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          standalone=apps/login/.next/standalone
+          test -f "$standalone/apps/login/next-server.js"
+          test -d "$standalone/apps/login/.next/static"
+          test -d "$standalone/public"
+          # The upstream monorepo build places public at the archive root.
+          # The generated server runs from apps/login, not that archive root.
+          mkdir -p "$standalone/apps/login/public"
+          cp -a "$standalone/public/." "$standalone/apps/login/public/"
+          diff -qr "$standalone/public" "$standalone/apps/login/public"
+          (cd "$standalone/apps/login/public/komplyint"; printf '%s\n' \
+            '6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c  logo.svg' \
+            '5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e  google-continue.png' | sha256sum -c -)
       - name: Run existing and new Login V2 tests
         working-directory: upstream
         run: |
