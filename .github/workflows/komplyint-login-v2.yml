@@ -124,8 +124,10 @@ jobs:
           docker logs komp-login-v2-ci > /tmp/komp-login-negative.log 2>&1
           grep -F 'No API credentials configured' /tmp/komp-login-negative.log
           echo 'PASS: nonroot candidate fails closed without required credentials'
-      - name: Verify matched API readiness, exact assets, password and TOTP
-        run: bash services/login-v2/fixture/run-provider.sh upstream
+      - name: Verify nonroot matched API readiness, exact assets, password and TOTP
+        run: bash services/login-v2/fixture/run-provider.sh upstream password
+      - name: Verify actual Insights OIDC owner authorization, MFA, replay and logout
+        run: bash services/login-v2/fixture/run-provider.sh upstream oidc
       - name: Package exact image and licensing evidence
         run: |
           set -euo pipefail
@@ -138,11 +140,12 @@ jobs:
           cp upstream/pnpm-lock.yaml login-release/pnpm-lock.yaml
           cp upstream/pnpm-workspace.yaml login-release/pnpm-workspace.yaml
           cp services/login-v2/dependency-evidence/security-lock-receipt.json login-release/
-          cp services/login-v2/fixture-evidence/api-image.txt services/login-v2/fixture-evidence/result.txt login-release/
+          cp services/login-v2/fixture-evidence/api-image.txt services/login-v2/fixture-evidence/result.txt services/login-v2/fixture-evidence/oidc-result.txt login-release/
+          cp services/insights/package-lock.json login-release/insights-package-lock.json
           cmp services/login-v2/fixture-evidence/login-image-id.txt login-release/image-id.txt
           cp services/login-v2/overlay-receipt.json services/login-v2/runtime-base.txt login-release/
           docker save "komplyint-login-v2:$GITHUB_SHA" | gzip -1 > login-release/login-image.tar.gz
-          (cd login-release; sha256sum source-sha.txt upstream-sha.txt image-id.txt LICENSE-login.txt LICENSE-upstream.txt pnpm-lock.yaml pnpm-workspace.yaml security-lock-receipt.json api-image.txt result.txt overlay-receipt.json runtime-base.txt login-image.tar.gz > SHA256SUMS)
+          (cd login-release; sha256sum source-sha.txt upstream-sha.txt image-id.txt LICENSE-login.txt LICENSE-upstream.txt pnpm-lock.yaml pnpm-workspace.yaml security-lock-receipt.json api-image.txt result.txt oidc-result.txt insights-package-lock.json overlay-receipt.json runtime-base.txt login-image.tar.gz > SHA256SUMS)
       - name: Stop isolated fixture
         if: always()
         run: docker rm -f komp-login-v2-ci 2>/dev/null || true
