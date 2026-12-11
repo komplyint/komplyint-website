@@ -1,0 +1,81 @@
+{
+  "upstream": "https://github.com/zitadel/zitadel",
+  "revision": "101343ad87aef7b0eea7c3522d519308e0ea9547",
+  "tag": "v4.19.4",
+  "license": "apps/login/LICENSE",
+  "licenseBlob": "89f750f2aba5d99a6de68893457acb92593fc67c",
+  "edits": [
+    {
+      "path": "apps/login/src/app/(login)/layout.tsx",
+      "preimage": "aee7c1d7391cc35f9f4b7b0d2e1c5a9983e00b0b",
+      "overlay": "overlay/src/app/(login)/layout.tsx"
+    },
+    {
+      "path": "apps/login/src/components/dynamic-theme.tsx",
+      "preimage": "701d9c20d4d7554027a5d851bf9845341188e851",
+      "overlay": "overlay/src/components/dynamic-theme.tsx"
+    },
+    {
+      "path": "apps/login/src/components/idps/sign-in-with-google.tsx",
+      "preimage": "4320196941eec37cb29e36c9a4f7b32c72fca73b",
+      "overlay": "overlay/src/components/idps/sign-in-with-google.tsx"
+    },
+    {
+      "path": "apps/login/src/components/idps/sign-in-with-google.test.tsx",
+      "preimage": "953da21d9420132181556c52d6e6f5311f91725b",
+      "overlay": "overlay/src/components/idps/sign-in-with-google.test.tsx"
+    },
+    {
+      "path": "apps/login/src/app/(login)/loginname/page.tsx",
+      "preimage": "7b12c1e4f2f09692c01fdd96eecf74315ebbbe7a",
+      "overlay": "overlay/src/app/(login)/loginname/page.tsx"
+    },
+    {
+      "path": "apps/login/src/app/(login)/register/page.tsx",
+      "preimage": "ce799e366234a8e4a8a2e54cde6bb7911d35108d",
+      "overlay": "overlay/src/app/(login)/register/page.tsx"
+    },
+    {
+      "path": "apps/login/src/styles/globals.scss",
+      "preimage": "5437c3ffc9d3ed5b504487679127636dec29263d",
+      "overlay": "overlay/src/styles/globals.scss"
+    },
+    {
+      "path": "apps/login/src/components/button.tsx",
+      "preimage": "925d7217b6e8075646812a982b8cbd2290439514",
+      "overlay": "overlay/src/components/button.tsx"
+    },
+    {
+      "path": "apps/login/src/app/global-error.tsx",
+      "preimage": "db56324c7c42067450e1405b2ab23215d9f72e43",
+      "overlay": "overlay/src/app/global-error.tsx"
+    },
+    {
+      "path": "apps/login/src/components/komplyint-brand.tsx",
+      "preimage": null,
+      "overlay": "overlay/src/components/komplyint-brand.tsx"
+    },
+    {
+      "path": "apps/login/src/components/komplyint-mode-switch.tsx",
+      "preimage": null,
+      "overlay": "overlay/src/components/komplyint-mode-switch.tsx"
+    },
+    {
+      "path": "apps/login/src/components/komplyint-presentation.test.tsx",
+      "preimage": null,
+      "overlay": "overlay/src/components/komplyint-presentation.test.tsx"
+    }
+  ],
+  "assets": [
+    {
+      "from": "services/insights/komplyint-logo.svg",
+      "to": "apps/login/public/komplyint/logo.svg",
+      "sha256": "6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c"
+    },
+    {
+      "from": "services/insights/google-continue.png",
+      "to": "apps/login/public/komplyint/google-continue.png",
+      "sha256": "5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e"
+    }
+  ]
+}
