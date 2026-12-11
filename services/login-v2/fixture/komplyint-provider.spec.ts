@@ -50,6 +50,9 @@ test("actual synthetic administrator password login, branded mobile and desktop,
     const context=await browser.newContext({viewport,locale:"en-US"});
     try {
       const page=await context.newPage();
+      await page.goto(base+"/ui/v2/login/register");
+      await expect(page.getByRole("heading",{name:"Registration disabled"})).toBeVisible({timeout:120_000});
+      await branded(page);
       await nameAndPassword(page,"zitadel-admin@zitadel.localhost",adminPassword!);
       await expect(page).toHaveURL(/signedin/,{timeout:30_000});
       await branded(page);
