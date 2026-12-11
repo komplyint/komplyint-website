@@ -52,7 +52,7 @@ jobs:
         run: pnpm install --frozen-lockfile --filter @zitadel/login... --filter @zitadel/zitadel
       - name: Audit production dependency graph
         working-directory: upstream
-        run: pnpm --filter @zitadel/login... audit --prod --audit-level high
+        run: pnpm audit --prod --audit-level high
       - name: Build upstream Login V2 using its own build target
         working-directory: upstream
         run: pnpm nx run --nxBail @zitadel/login:build --skip-nx-cache
