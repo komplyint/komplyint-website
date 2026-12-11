@@ -20,6 +20,7 @@ for pair in 'docker-compose.yml:c1d836c2b519614e73b67e0ec48c0b158f2060c9' \
   [[ "$(git hash-object "$file")" == "$want" ]]
 done
 tmp="$(mktemp -d "$RUNNER_TEMP/komplyint-provider.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT
 project="komp-login-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT:-1}-$mode"
 # The upstream Compose test file supplies the bootstrap PAT and fixture-only
 # administrator. Replace known bootstrap secrets with random disposable values.
@@ -55,13 +56,20 @@ cat > "$tmp/komp.yml" <<YAML
 services:
   zitadel-api:
     image: $api
+    extra_hosts:
+      - "auth.komplyint.fi:127.0.0.1"
+      - "admin.komplyint.fi:127.0.0.1"
     environment:
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWREGISTER: "false"
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWUSERNAMEPASSWORD: "true"
+      ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_FORCEMFA: "false"
   zitadel-login:
     image: komplyint-login-v2:$GITHUB_SHA
     pull_policy: never
     user: nextjs
+    extra_hosts:
+      - "auth.komplyint.fi:127.0.0.1"
+      - "admin.komplyint.fi:127.0.0.1"
     environment:
       OTEL_SDK_DISABLED: "true"
 YAML
@@ -173,14 +181,30 @@ export KOMP_FIXTURE_ADMIN_PAT="$(docker run --rm --network none --user 0:0 --ent
 printf '::add-mask::%s\n' "$KOMP_FIXTURE_ADMIN_PAT"
 cd "$root"
 pnpm --filter @zitadel/login exec playwright install --with-deps chromium
+# Adapt the donor browser harness with no credential-bearing debug captures
+# and no blanket TLS bypass. Keep the upstream test IDs and actual UI actions.
+cat > "$root/apps/login/acceptance/komplyint.playwright.config.ts" <<'TS'
+import {defineConfig,devices} from "@playwright/test";
+export default defineConfig({
+  testDir:"./tests", retries:0, workers:1, forbidOnly:true,
+  reporter:"line", timeout:360000, globalTimeout:720000,
+  use:{...devices["Desktop Chrome"], baseURL:process.env.LOGIN_BASE_URL,
+    trace:"off", screenshot:"off", video:"off", ignoreHTTPSErrors:false,
+    locale:"en-US", serviceWorkers:"block"}
+});
+TS
 if [[ "$mode" == password ]]; then
   export PLAYWRIGHT_BASE_URL=http://localhost:8888
   # The exact upstream admin smoke spec remains unmodified.
   pnpm --filter @zitadel/compose exec playwright test tests/smoke.spec.ts --config playwright.config.ts --retries=0 --trace=off --reporter=line --workers=1
   cp "$here/komplyint-provider.spec.ts" "$root/apps/login/acceptance/tests/komplyint-provider.spec.ts"
   export LOGIN_BASE_URL=http://localhost:8888/ui/v2/login/
-  pnpm --filter @zitadel/login exec playwright test komplyint-provider.spec.ts --config acceptance/playwright.config.ts --retries=0 --trace=off --reporter=line --workers=1
+  pnpm --filter @zitadel/login exec playwright test komplyint-provider.spec.ts --config acceptance/komplyint.playwright.config.ts
 else
+  # Same Insights dependency installation and audit path as its own CI.
+  npm install --prefix "$KOMP_FIXTURE_REPO/services/insights" --package-lock-only --ignore-scripts --no-audit --no-fund
+  npm audit --prefix "$KOMP_FIXTURE_REPO/services/insights" --omit=dev --audit-level=high
+  npm ci --prefix "$KOMP_FIXTURE_REPO/services/insights" --ignore-scripts --no-audit --no-fund
   # Only this disposable hosted runner is mapped to the fixture. The app
   # itself uses the actual issuer constants, real TLS, PKCE and JWT signatures.
   if ! command -v certutil >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq libnss3-tools; fi
@@ -198,13 +222,9 @@ else
   export KOMP_FIXTURE_GATEWAY="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')"
   [[ "$KOMP_FIXTURE_GATEWAY" =~ ^172\. ]]
   node -e 'const d=require("node:dns").promises;Promise.all(["auth.komplyint.fi","admin.komplyint.fi"].map(async x=>{const a=await d.lookup(x,{all:true});if(!a.length||a.some(y=>y.address!=="127.0.0.1"))throw Error("Nonloopback fixture DNS")})).catch(e=>{console.error(e.message);process.exit(1)})'
-  # Same Insights dependency installation and audit path as its own CI.
-  npm install --prefix "$KOMP_FIXTURE_REPO/services/insights" --package-lock-only --ignore-scripts --no-audit --no-fund
-  npm audit --prefix "$KOMP_FIXTURE_REPO/services/insights" --omit=dev --audit-level=high
-  npm ci --prefix "$KOMP_FIXTURE_REPO/services/insights" --ignore-scripts --no-audit --no-fund
   cp "$here/insights-oidc.spec.ts" "$root/apps/login/acceptance/tests/insights-oidc.spec.ts"
   export LOGIN_BASE_URL=https://auth.komplyint.fi/ui/v2/login/
-  pnpm --filter @zitadel/login exec playwright test insights-oidc.spec.ts --config acceptance/playwright.config.ts --retries=0 --trace=off --reporter=line --workers=1
+  pnpm --filter @zitadel/login exec playwright test insights-oidc.spec.ts --config acceptance/komplyint.playwright.config.ts
 fi
 unset KOMP_FIXTURE_ADMIN_PAT
 mkdir -p "$here/../fixture-evidence"
