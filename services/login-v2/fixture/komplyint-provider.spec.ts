@@ -71,6 +71,7 @@ test("real provider TOTP enrollment, invalid factor denied, valid factor complet
   test.setTimeout(240_000);
   const name="fixture-"+randomUUID()+"@example.test";
   const pw="Komp!"+randomUUID();
+  console.log("::add-mask::"+pw);
   let userId: string | undefined;
   try {
     const added=await send("/v2/users/human","POST",{
@@ -82,7 +83,9 @@ test("real provider TOTP enrollment, invalid factor denied, valid factor complet
     // Upstream fixture API creates and verifies a real TOTP factor.
     const factor=await send("/v2/users/"+userId+"/totp","POST",{});
     if (typeof factor.secret !== "string" || !factor.secret) throw Error("TOTP enrollment failed");
-    await send("/v2/users/"+userId+"/totp/verify","POST",{code:totp.generate(factor.secret)});
+    console.log("::add-mask::"+factor.secret);
+    const enrolled=totp.generate(factor.secret);
+    await send("/v2/users/"+userId+"/totp/verify","POST",{code:enrolled});
     await expect.poll(async()=>{try{await send("/v2/users/"+userId,"GET");return true;}catch{return false;}},{timeout:30_000}).toBe(true);
     const context=await browser.newContext({viewport:{width:390,height:844},locale:"en-US"});
     try {
@@ -91,14 +94,13 @@ test("real provider TOTP enrollment, invalid factor denied, valid factor complet
       const input=page.getByTestId("code-text-input");
       await expect(input).toBeVisible({timeout:30_000});
       await branded(page);
-      const valid=totp.generate(factor.secret);
-      const invalid=valid==="000000"?"111111":"000000";
+      // Deliberately non-numeric code, matching upstream negative acceptance test.
+      const invalid="wrongcode";
       await input.fill(invalid);
       await page.getByTestId("submit-button").first().click();
       await expect(page.getByTestId("error")).toBeVisible();
       await expect(page).not.toHaveURL(/signedin/);
       // Do not reuse the code consumed when enrolling. Wait for a fresh factor.
-      const enrolled=valid;
       await expect.poll(()=>totp.generate(factor.secret),{timeout:40_000,intervals:[1000]}).not.toBe(enrolled);
       await input.fill(totp.generate(factor.secret));
       await page.getByTestId("submit-button").first().click();
