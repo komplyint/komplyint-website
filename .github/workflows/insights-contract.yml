@@ -1,0 +1,73 @@
+name: Shared Insights — collector, private board and persistence
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'services/insights/**'
+      - '.github/workflows/insights-contract.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve and audit exact Insights protocol library dependencies
+        run: |
+          npm install --prefix services/insights --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit --prefix services/insights --omit=dev --audit-level=high
+          npm ci --prefix services/insights --ignore-scripts --no-audit --no-fund
+      - name: Run real database, signed authorization, branded OIDC and HTTP contracts
+        run: node --test services/insights/tests/*.test.mjs
+      - name: Install existing browser-test harness
+        run: |
+          npm install --no-save playwright --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Verify signed dashboard in desktop and mobile browsers
+        run: |
+          node services/insights/tests/dashboard.browser.mjs
+          node services/insights/tests/identity.browser.mjs
+          node services/insights/tests/account.browser.mjs
+      - name: Attach synthetic dashboard visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: komplyint-insights-visual-review
+          path: insights-visual/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Build and verify fail-closed container
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p insights-artifacts
+          sha="$(git rev-parse HEAD)"
+          echo "$sha" > insights-artifacts/source-sha.txt
+          docker build --file services/insights/Dockerfile --tag "komplyint-insights:$sha" .
+          docker run -d --name insights-qa --publish 127.0.0.1:18100:18100 --memory 256m --cpus .5 --cap-drop ALL --security-opt no-new-privileges "komplyint-insights:$sha"
+          for i in $(seq 1 30); do if curl -fsS http://127.0.0.1:18100/healthz; then break; fi; sleep 1; done
+          curl -fsS http://127.0.0.1:18100/healthz
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18100/admin/analytics)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:18100/admin/analytics/data)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' --data '{}' http://127.0.0.1:18100/_ingest/v1/events)" = 401
+          docker exec insights-qa id -u | grep -qxv 0
+          docker image inspect "komplyint-insights:$sha" --format '{{.Id}}' > insights-artifacts/image-id.txt
+          docker save "komplyint-insights:$sha" | gzip -1 > insights-artifacts/insights-image.tar.gz
+          cp services/insights/package-lock.json insights-artifacts/
+          (cd insights-artifacts && sha256sum source-sha.txt image-id.txt insights-image.tar.gz package-lock.json > SHA256SUMS)
+      - name: Stop isolated container
+        if: always()
+        run: docker rm -f insights-qa || true
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: komplyint-insights-staging
+          path: insights-artifacts/
+          retention-days: 7

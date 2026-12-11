@@ -1,0 +1,1876 @@
+{
+  "version": "1.1.0",
+  "status": "DECLARED_NOT_ACTIVATED",
+  "sources": {
+    "scope": "a046c2fbad61d5bd28bb75acbb1ead89e24283eb",
+    "connect": "32c6104b0f9c4161583b92a3559962db4d4f3803",
+    "finance": "KOMP-GROWTH-001 v1.0 original starter definitions; finance queue must reconcile before new activation",
+    "website": "KOMP-GROWTH-001 v1.0 / WEB-001..003"
+  },
+  "features": [
+    {
+      "product": "website",
+      "feature_id": "tool_catalog",
+      "title": "Public tools catalogue",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "tool_open"
+      ],
+      "definition_of_complete": "user opens a qualified tool destination",
+      "source_card": "WEB-001",
+      "board_filter": "website/tool_catalog",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "website",
+      "feature_id": "tool_landing",
+      "title": "Public tool landing page",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "tool_open"
+      ],
+      "definition_of_complete": "user opens a qualified tool destination",
+      "source_card": "WEB-002",
+      "board_filter": "website/tool_landing",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "website",
+      "feature_id": "service_contact",
+      "title": "Professional service enquiry",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "request_accepted"
+      ],
+      "definition_of_complete": "trusted backend accepts enquiry",
+      "source_card": "WEB-003",
+      "board_filter": "website/service_contact",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "vat_net",
+      "title": "VAT from net price",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid result actually rendered",
+      "source_card": "R001",
+      "board_filter": "finance/vat_net",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "vat_gross",
+      "title": "VAT from gross price",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid result actually rendered",
+      "source_card": "R002",
+      "board_filter": "finance/vat_gross",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "profit_tax",
+      "title": "Corporate income tax estimate",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid result actually rendered",
+      "source_card": "R003",
+      "board_filter": "finance/profit_tax",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "vat_due_month",
+      "title": "Monthly VAT deadline",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open"
+      ],
+      "definition_of_complete": "supported answer rendered",
+      "source_card": "R004",
+      "board_filter": "finance/vat_due_month",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "vat_period_net",
+      "title": "Net VAT payable/refundable",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid result actually rendered",
+      "source_card": "R005",
+      "board_filter": "finance/vat_period_net",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "vat_month_flow",
+      "title": "Monthly VAT preparation",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "step_complete",
+        "export_complete"
+      ],
+      "definition_of_complete": "validated workflow completed",
+      "source_card": "FLOW001",
+      "board_filter": "finance/vat_month_flow",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "advance_tax",
+      "title": "Advance tax estimate",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid result rendered",
+      "source_card": "R006",
+      "board_filter": "finance/advance_tax",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "vat_due_quarter",
+      "title": "Quarterly VAT deadline",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open"
+      ],
+      "definition_of_complete": "supported answer rendered",
+      "source_card": "R007",
+      "board_filter": "finance/vat_due_quarter",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "vat_due_year",
+      "title": "Annual VAT deadline",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open"
+      ],
+      "definition_of_complete": "supported answer rendered",
+      "source_card": "R008",
+      "board_filter": "finance/vat_due_year",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "vat_rate_lookup",
+      "title": "VAT rate lookup",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open"
+      ],
+      "definition_of_complete": "supported answer rendered",
+      "source_card": "R009",
+      "board_filter": "finance/vat_rate_lookup",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "quote_pdf",
+      "title": "Local quotation PDF",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid artifact generated and offered",
+      "source_card": "MAP_EXISTING_QUEUE",
+      "board_filter": "finance/quote_pdf",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "invoice_pdf",
+      "title": "Local invoice PDF",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid artifact generated and offered",
+      "source_card": "MAP_EXISTING_QUEUE",
+      "board_filter": "finance/invoice_pdf",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "expense_register",
+      "title": "Local expense register",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "step_complete",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid local transaction committed",
+      "source_card": "MAP_EXISTING_QUEUE",
+      "board_filter": "finance/expense_register",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "cash_flow",
+      "title": "Cash flow planning",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid result rendered",
+      "source_card": "MAP_EXISTING_QUEUE",
+      "board_filter": "finance/cash_flow",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "finance",
+      "feature_id": "accountant_export",
+      "title": "Accounting preparation export",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "help_open",
+        "feedback_open",
+        "export_complete"
+      ],
+      "definition_of_complete": "valid artifact generated and offered",
+      "source_card": "MAP_EXISTING_QUEUE",
+      "board_filter": "finance/accountant_export",
+      "measurement_status": "NOT_MEASURED"
+    },
+    {
+      "product": "scope",
+      "feature_id": "emissions_basic",
+      "source_card": "KS-001",
+      "title": "Electricity emissions guest calculator",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete",
+        "help_open"
+      ],
+      "board_filter": "scope/emissions_basic",
+      "definition_of_complete": "No-signup validated electricity activity × explicit user-provided or qualified factor; unit-safe displayed kg/t CO2e result",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "energy_fuel",
+      "source_card": "KS-002",
+      "title": "Fuel emissions guest calculator",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete",
+        "help_open"
+      ],
+      "board_filter": "scope/energy_fuel",
+      "definition_of_complete": "Separate fuel quantity and factor calculator, correct units and transparent limitations",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "factor_evidence",
+      "source_card": "KS-003",
+      "title": "Versioned factor lookup",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/factor_evidence",
+      "definition_of_complete": "Lookup approved factors by region/year/category/unit and show source+match quality",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "evidence_bundle",
+      "source_card": "KS-004",
+      "title": "Downloadable calculation evidence",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete",
+        "help_open"
+      ],
+      "board_filter": "scope/evidence_bundle",
+      "definition_of_complete": "Download result with formula, units, factor source, assumptions, checksum/manifest where applicable",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "data_import",
+      "source_card": "KS-005",
+      "title": "CSV and XLSX import validation",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete",
+        "export_complete"
+      ],
+      "board_filter": "scope/data_import",
+      "definition_of_complete": "Import bounded activity file, preview valid/invalid rows before accepting",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "mapping_preview",
+      "source_card": "KS-006",
+      "title": "Reusable mapping and normalized preview",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete",
+        "export_complete"
+      ],
+      "board_filter": "scope/mapping_preview",
+      "definition_of_complete": "Map columns, preview canonical units and errors; explicit apply/save only in allowed storage",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "scope1_inventory",
+      "source_card": "KS-007",
+      "title": "Evidence-first Scope 1 inventory",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/scope1_inventory",
+      "definition_of_complete": "Authenticated or isolated draft Scope 1 row results and totals with versioned factors",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "scope2_inventory",
+      "source_card": "KS-008",
+      "title": "Scope 2 inventory",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/scope2_inventory",
+      "definition_of_complete": "Scope 2 inventory with explicitly selected methodology and factors",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "sme_report",
+      "source_card": "KS-009",
+      "title": "SME sustainability report draft",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete",
+        "help_open"
+      ],
+      "board_filter": "scope/sme_report",
+      "definition_of_complete": "Generate free draft with validated current framework, missing information and evidence",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "scope3_category",
+      "source_card": "KS-010",
+      "title": "Scope 3 category calculator family",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/scope3_category",
+      "definition_of_complete": "Qualify one category first; separately register every additional category as a subcard/feature before release",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "materiality",
+      "source_card": "KS-011",
+      "title": "Double materiality assessment",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete",
+        "help_open"
+      ],
+      "board_filter": "scope/materiality",
+      "definition_of_complete": "Evidence-linked assessment and matrix, configurable explicit assumptions",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "supplier_request",
+      "source_card": "KS-012",
+      "title": "Supplier request and response",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted",
+        "step_complete"
+      ],
+      "board_filter": "scope/supplier_request",
+      "definition_of_complete": "Authorized invite, scoped supplier response, traceable data linkage",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "esrs_e1",
+      "source_card": "KS-013",
+      "title": "ESRS E1 report",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete",
+        "help_open"
+      ],
+      "board_filter": "scope/esrs_e1",
+      "definition_of_complete": "Versioned E1 draft sections replacing skeletal report only as qualified",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "esrs2_draft",
+      "source_card": "KS-014",
+      "title": "ESRS 2 policies and targets",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/esrs2_draft",
+      "definition_of_complete": "Structured policy/action/target sections with explicit gaps",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "emission_scenarios",
+      "source_card": "KS-015",
+      "title": "Scenario modeling",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/emission_scenarios",
+      "definition_of_complete": "Compare alternative scenario without modifying baseline",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "document_extraction",
+      "source_card": "KS-016",
+      "title": "OCR and invoice/EPD extraction",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete"
+      ],
+      "board_filter": "scope/document_extraction",
+      "definition_of_complete": "Bounded document extraction with human validation before calculation",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "environment_dashboard",
+      "source_card": "KS-017",
+      "title": "Environmental dashboard",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/environment_dashboard",
+      "definition_of_complete": "Real inventory metrics and accessible chart/table with drill-down",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "auditor_workspace",
+      "source_card": "KS-018",
+      "title": "Auditor evidence workspace",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/auditor_workspace",
+      "definition_of_complete": "Authorized read-only evidence and report review",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "environment_tasks",
+      "source_card": "KS-019",
+      "title": "Tasks and workflow",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete"
+      ],
+      "board_filter": "scope/environment_tasks",
+      "definition_of_complete": "Real evidence-linked tasks and permitted transitions",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "data_quality",
+      "source_card": "KS-020",
+      "title": "Data quality and anomalies",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/data_quality",
+      "definition_of_complete": "Flag traceable deterministic validation anomalies and explain resolution",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "carbon_disclosures",
+      "source_card": "KS-021",
+      "title": "Carbon pricing, offsets/removals",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/carbon_disclosures",
+      "definition_of_complete": "Separate estimates, offset/removal evidence and gross inventory",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "framework_export",
+      "source_card": "KS-022",
+      "title": "XBRL and framework exports",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "scope/framework_export",
+      "definition_of_complete": "Generate validated supported export, distinguish framework mapping from compliance",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "scope",
+      "feature_id": "scope_help_request",
+      "source_card": "KS-023",
+      "title": "Professional sustainability help",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted",
+        "help_open"
+      ],
+      "board_filter": "scope/scope_help_request",
+      "definition_of_complete": "Contextual optional request for qualified professional review, real receipt",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "opportunity_local",
+      "source_card": "CC-001",
+      "title": "Free local opportunity manager",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete",
+        "help_open"
+      ],
+      "board_filter": "connect/opportunity_local",
+      "definition_of_complete": "Working blue/white workspace: create/edit/stage/filter/delete opportunity, persist and export without login",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "company_register",
+      "source_card": "CC-002",
+      "title": "Local company register",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "connect/company_register",
+      "definition_of_complete": "Create/search/edit/delete companies and optionally link opportunity",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "contact_register",
+      "source_card": "CC-003",
+      "title": "Local contact register",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "connect/contact_register",
+      "definition_of_complete": "Manage minimal necessary contact records locally, link company explicitly",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "followup_tasks",
+      "source_card": "CC-004",
+      "title": "Follow-up tasks",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete"
+      ],
+      "board_filter": "connect/followup_tasks",
+      "definition_of_complete": "Create, complete, reschedule tasks linked to opportunities",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "pipeline_board",
+      "source_card": "CC-005",
+      "title": "Pipeline board",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete",
+        "export_complete"
+      ],
+      "board_filter": "connect/pipeline_board",
+      "definition_of_complete": "Real stage board and counts for loaded local records",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "crm_export",
+      "source_card": "CC-006",
+      "title": "CRM CSV/JSON export",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "connect/crm_export",
+      "definition_of_complete": "Download machine-readable local records and versioned backup",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "crm_import",
+      "source_card": "CC-007",
+      "title": "CRM import and deduplication",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete"
+      ],
+      "board_filter": "connect/crm_import",
+      "definition_of_complete": "Preview, map, validate and dedup local import; user confirms writes",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "crm_activity",
+      "source_card": "CC-008",
+      "title": "Local activity and user dashboard",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "export_complete"
+      ],
+      "board_filter": "connect/crm_activity",
+      "definition_of_complete": "Show actual local activity and task/opportunity overview",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "quote_handoff",
+      "source_card": "CC-009",
+      "title": "Financial quote handoff",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "tool_open"
+      ],
+      "board_filter": "connect/quote_handoff",
+      "definition_of_complete": "Open qualified Komplasku quotation route or user-approved versioned export/reference",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "tool_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "workspace_auth",
+      "source_card": "CC-010",
+      "title": "Optional secure account",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete"
+      ],
+      "board_filter": "connect/workspace_auth",
+      "definition_of_complete": "Passwordless sign-in only for opt-in saved workspace",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "workspace_sync",
+      "source_card": "CC-011",
+      "title": "Private cloud workspace and migration",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete",
+        "export_complete"
+      ],
+      "board_filter": "connect/workspace_sync",
+      "definition_of_complete": "Explicit local-to-cloud import and secure cross-device records",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "export_complete_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "workspace_roles",
+      "source_card": "CC-012",
+      "title": "Team roles and access",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted"
+      ],
+      "board_filter": "connect/workspace_roles",
+      "definition_of_complete": "Owner-approved invitation and role-scoped collaboration",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "provider_profile",
+      "source_card": "CC-013",
+      "title": "Opt-in public provider profile",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete"
+      ],
+      "board_filter": "connect/provider_profile",
+      "definition_of_complete": "Publish/unpublish truthful provider profile after permission/verification",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "provider_directory",
+      "source_card": "CC-014",
+      "title": "Public provider directory",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "tool_open",
+        "help_open"
+      ],
+      "board_filter": "connect/provider_directory",
+      "definition_of_complete": "Search/filter verified opt-in profiles with actual service links",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "tool_open_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "assistance_request",
+      "source_card": "CC-015",
+      "title": "Professional assistance request",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted",
+        "help_open"
+      ],
+      "board_filter": "connect/assistance_request",
+      "definition_of_complete": "Anonymous user-initiated request with verified recipient and backend receipt",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count",
+        "help_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "provider_response",
+      "source_card": "CC-016",
+      "title": "Provider response and service status",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted",
+        "step_complete"
+      ],
+      "board_filter": "connect/provider_response",
+      "definition_of_complete": "Authorized provider responds to request; requester sees real status",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "supplier_invite",
+      "source_card": "CC-017",
+      "title": "Supplier collaboration invitation",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted"
+      ],
+      "board_filter": "connect/supplier_invite",
+      "definition_of_complete": "Explicit authorized supplier invitation and response with Kompscope link where qualified",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "professional_connection",
+      "source_card": "CC-018",
+      "title": "Professional follow/connect",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted"
+      ],
+      "board_filter": "connect/professional_connection",
+      "definition_of_complete": "Opt-in connection request, accept/decline/remove",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "business_posts",
+      "source_card": "CC-019",
+      "title": "Business posts and moderation",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete"
+      ],
+      "board_filter": "connect/business_posts",
+      "definition_of_complete": "Authenticated publish/edit/remove useful business updates",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "business_messaging",
+      "source_card": "CC-020",
+      "title": "Safe business messaging",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted"
+      ],
+      "board_filter": "connect/business_messaging",
+      "definition_of_complete": "Authorized conversation, delivery status and block/report",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "notifications",
+      "source_card": "CC-021",
+      "title": "Notification preferences",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "step_complete"
+      ],
+      "board_filter": "connect/notifications",
+      "definition_of_complete": "Opt-in real service/task notifications and preference management",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "service_workflow",
+      "source_card": "CC-022",
+      "title": "Professional service workflow",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted"
+      ],
+      "board_filter": "connect/service_workflow",
+      "definition_of_complete": "Real request -> scoped quotation -> accepted outcome and review",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "paid_pilot",
+      "source_card": "CC-023",
+      "title": "Commercial pilot attribution",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted"
+      ],
+      "board_filter": "connect/paid_pilot",
+      "definition_of_complete": "Record actual owner-authorized paid pilot and aggregate revenue/cost in protected ledger",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "service_booking",
+      "source_card": "CC-024",
+      "title": "Optional booking/payment integration",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "request_accepted"
+      ],
+      "board_filter": "connect/service_booking",
+      "definition_of_complete": "Validated paid service booking with approved processor only after positive pilot evidence",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "request_accepted_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    },
+    {
+      "product": "connect",
+      "feature_id": "sponsored_listing",
+      "source_card": "CC-025",
+      "title": "Clearly labeled sponsored listings",
+      "required_events": [
+        "view",
+        "start",
+        "complete",
+        "failure"
+      ],
+      "optional_events": [
+        "tool_open"
+      ],
+      "board_filter": "connect/sponsored_listing",
+      "definition_of_complete": "Optional transparent context-based promotion only after validated demand",
+      "metrics": [
+        "views",
+        "starts",
+        "completions",
+        "failures",
+        "completion_proxy",
+        "error_rate",
+        "coverage",
+        "freshness",
+        "cost_per_completion",
+        "tool_open_count"
+      ],
+      "measurement_status": "NOT_MEASURED",
+      "activation": "Actual action, exact release, legal mode and real private board qualified; synthetic separated from production."
+    }
+  ]
+}

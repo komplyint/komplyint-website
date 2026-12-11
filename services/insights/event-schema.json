@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:komplyint:product-event:1.1.0",
+  "title": "KOMP-GROWTH-001 restricted product event, proposed additive revision",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "event_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "product": {
+      "enum": [
+        "finance",
+        "scope",
+        "connect",
+        "website"
+      ]
+    },
+    "feature_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{2,63}$"
+    },
+    "action": {
+      "enum": [
+        "view",
+        "start",
+        "complete",
+        "failure",
+        "export_complete",
+        "feedback_open",
+        "help_open",
+        "request_accepted",
+        "step_complete",
+        "tool_open"
+      ]
+    },
+    "release_id": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{7,40}$"
+    },
+    "environment": {
+      "enum": [
+        "test",
+        "staging",
+        "production"
+      ]
+    },
+    "language": {
+      "enum": [
+        "fi",
+        "en",
+        "sv",
+        "other"
+      ]
+    },
+    "source_channel": {
+      "enum": [
+        "direct",
+        "organic_search",
+        "partner",
+        "campaign",
+        "internal",
+        "unknown"
+      ]
+    },
+    "error_code": {
+      "enum": [
+        "invalid_input",
+        "unsupported_case",
+        "calculation_error",
+        "export_error",
+        "network_error",
+        "service_unavailable",
+        "other"
+      ]
+    },
+    "duration_bucket": {
+      "enum": [
+        "lt_100ms",
+        "100_499ms",
+        "500_999ms",
+        "1_4s",
+        "5_29s",
+        "gte_30s"
+      ]
+    },
+    "measurement_mode": {
+      "enum": [
+        "consented_product",
+        "approved_server_aggregate",
+        "synthetic"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "product",
+    "feature_id",
+    "action",
+    "release_id",
+    "environment",
+    "measurement_mode"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "action": {
+            "const": "failure"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "then": {
+        "required": [
+          "error_code"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "error_code"
+          ]
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "measurement_mode": {
+            "const": "synthetic"
+          }
+        },
+        "required": [
+          "measurement_mode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "environment": {
+            "enum": [
+              "test",
+              "staging"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "measurement_mode": {
+            "const": "approved_server_aggregate"
+          }
+        },
+        "required": [
+          "measurement_mode"
+        ]
+      },
+      "then": {
+        "properties": {
+          "action": {
+            "enum": [
+              "view",
+              "complete",
+              "failure",
+              "request_accepted"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "$comment": "Proposed version 1.1 extends KOMP-GROWTH-001 1.0 finite feature enum to namespaced registry validation; preserve existing 1.0 IDs, translate only via approved versioned adapter, never accept arbitrary IDs, unapproved actions or client asserted trust. Server resolves feature/release/mode/environment and consent context. Synthetic traffic never enters production KPIs. Server assigns timestamps; raw IP, user agent, query, referrer URL, session identity and customer payloads excluded. Approved server aggregates server-only. No schema alone authorizes collection."
+}

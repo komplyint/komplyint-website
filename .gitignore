@@ -34,3 +34,6 @@ Thumbs.db
 .vercel
 
 
+
+# Keep the dedicated Insights runtime lock once the first CI resolution is reviewed.
+!services/insights/package-lock.json

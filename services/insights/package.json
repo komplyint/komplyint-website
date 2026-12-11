@@ -1,0 +1,12 @@
+{
+  "name": "komplyint-insights",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "openid-client": "6.9.1"
+  }
+}
