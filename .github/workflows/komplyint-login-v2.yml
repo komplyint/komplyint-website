@@ -47,7 +47,7 @@ jobs:
           version: 10.30.3
           run_install: false
           package_json_file: upstream/package.json
-      - name: Resolve only approved security repairs and record exact lock
+      - name: Restore exact previously audited security lock
         run: |
           node --check services/login-v2/security-lock.mjs
           bash -n services/login-v2/fixture/run-provider.sh
@@ -88,23 +88,27 @@ jobs:
           sed -i "1s|FROM node:24-alpine|FROM $base|" apps/login/Dockerfile
           docker build --label org.opencontainers.image.revision="$GITHUB_SHA" --label komplyint.upstream=f880ef0fb5d9036863b7ff8215fbf01ee90db53f -t "komplyint-login-v2:$GITHUB_SHA" -f apps/login/Dockerfile apps/login
           test "$(docker image inspect "komplyint-login-v2:$GITHUB_SHA" --format '{{.Config.User}}')" = nextjs
-      - name: Smoke test isolated real server and original assets
+      - name: Verify missing credentials fail closed in nonroot image
         run: |
           set -euo pipefail
           docker run -d --name komp-login-v2-ci --network none \
             -e HOSTNAME=127.0.0.1 \
             -e ZITADEL_API_URL=http://127.0.0.1:8080 \
+            -e ZITADEL_SERVICE_USER_TOKEN= \
             -e ZITADEL_SERVICE_USER_TOKEN_FILE= \
-            -e CSP_FETCH_ENABLED=false \
+            -e ZITADEL_LOGINCLIENT_KEYFILE= \
+            -e OTEL_SDK_DISABLED=true \
             -e ZITADEL_SESSION_COOKIE_SECRET="$(openssl rand -base64 32)" \
             "komplyint-login-v2:$GITHUB_SHA"
-          for i in $(seq 1 40); do
-            if docker exec komp-login-v2-ci node /app/healthcheck.mjs http://127.0.0.1:3000/ui/v2/login/healthy; then break; fi
-            sleep 2
-          done
-          docker exec komp-login-v2-ci node /app/healthcheck.mjs http://127.0.0.1:3000/ui/v2/login/healthy
-          docker exec komp-login-v2-ci node -e 'const a=require("node:assert/strict");(async()=>{const r=await fetch("http://127.0.0.1:3000/ui/v2/login/login",{redirect:"manual"});a.equal(r.status,400);for(const [p,h] of [["logo.svg","6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c"],["google-continue.png","5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e"]]){const x=await fetch("http://127.0.0.1:3000/ui/v2/login/komplyint/"+p);a.equal(x.status,200);a.equal(require("node:crypto").createHash("sha256").update(Buffer.from(await x.arrayBuffer())).digest("hex"),h)}})().catch(e=>{console.error(e);process.exit(1)})'
-      - name: Verify actual branded password and TOTP with matching ZITADEL API
+          rc=$(timeout 60 docker wait komp-login-v2-ci) || {
+            docker logs --tail 30 komp-login-v2-ci
+            exit 1
+          }
+          test "$rc" = 1
+          docker logs komp-login-v2-ci > /tmp/komp-login-negative.log 2>&1
+          grep -F 'No API credentials configured' /tmp/komp-login-negative.log
+          echo 'PASS: nonroot candidate fails closed without required credentials'
+      - name: Verify matched API readiness, exact assets, password and TOTP
         run: bash services/login-v2/fixture/run-provider.sh upstream
       - name: Package exact image and licensing evidence
         run: |
@@ -128,7 +132,7 @@ jobs:
         run: docker rm -f komp-login-v2-ci 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
-          name: komplyint-login-v2-v4.22.0-candidate
+          name: komplyint-login-v2-v4.22.0-exact-lock-candidate
           path: login-release/
           if-no-files-found: error
           retention-days: 7
