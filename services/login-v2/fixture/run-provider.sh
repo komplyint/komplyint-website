@@ -48,10 +48,16 @@ services:
     image: komplyint-login-v2:$GITHUB_SHA
     pull_policy: never
 YAML
-compose=(docker compose --env-file "$tmp/fixture.env" -f docker-compose.yml -f docker-compose.test.yml -f "$tmp/komp.yml" -p "$project")
+compose=(docker compose --env-file "$tmp/fixture.env" -f "$root/deploy/compose/docker-compose.yml" -f "$root/deploy/compose/docker-compose.test.yml" -f "$tmp/komp.yml" -p "$project")
 cleanup() {
-  "${compose[@]}" down --volumes --remove-orphans >/dev/null 2>&1 || true
+  rc=$?
+  trap - EXIT
+  if ! "${compose[@]}" down --volumes --remove-orphans >/dev/null 2>&1; then
+    echo "Fixture cleanup failed" >&2
+    rc=1
+  fi
   rm -rf "$tmp"
+  exit "$rc"
 }
 trap cleanup EXIT
 "${compose[@]}" config --quiet
