@@ -14,11 +14,18 @@ const random=()=>randomBytes(32).toString('base64url')
 const equal=(a,b)=>typeof a==='string'&&typeof b==='string'&&/^[A-Za-z0-9_-]+$/.test(a)&&/^[A-Za-z0-9_-]+$/.test(b)&&a.length===b.length&&timingSafeEqual(Buffer.from(a),Buffer.from(b))
 const css=readFileSync(new URL('./identity.css',import.meta.url),'utf8')
 export const logo=readFileSync(new URL('./komplyint-logo.svg',import.meta.url),'utf8')
+export const googleArtwork=readFileSync(new URL('./google-continue.png',import.meta.url))
 export function readOidcConfig(env=process.env){
   if(env.KOMP_INSIGHTS_AUTH_MODE!=='oidc')return null
   const clientId=(env.KOMP_INSIGHTS_OIDC_CLIENT_ID||'').trim(), subject=(env.KOMP_INSIGHTS_OWNER_SUBJECT||'').trim(), email=(env.KOMP_INSIGHTS_OWNER_EMAIL||'').trim().toLowerCase()
   if(!ID.test(clientId)||!ID.test(subject)||!EMAIL.test(email)||email.length>254)return null
-  return Object.freeze({clientId,subject,email})
+  // Match SmartPloy's operator-configured direct IdP pattern. No browser
+  // supplied provider ID, Google secret or account-linking policy.
+  const rawId=(env.KOMP_INSIGHTS_GOOGLE_IDP_ID||'').trim()
+  const googleIdp=env.KOMP_INSIGHTS_GOOGLE_ENABLED==='1'&&/^[0-9]{1,32}$/.test(rawId)?rawId:''
+  const orgDomain=(env.KOMP_INSIGHTS_OIDC_ORG_DOMAIN||'').trim().toLowerCase()
+  if(orgDomain&&!/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(orgDomain))return null
+  return Object.freeze({clientId,subject,email,googleIdp,orgDomain})
 }
 function cookie(req,name){
   const h=req.headers.cookie
@@ -32,9 +39,12 @@ const verified=(settings,claims,info)=>!!claims&&claims.iss===ISSUER&&claims.sub
   (claims.azp===undefined||claims.azp===settings.clientId)&&(!Array.isArray(claims.aud)||claims.aud.length===1||claims.azp===settings.clientId)&&
   Array.isArray(claims.amr)&&claims.amr.includes('mfa')&&!!info&&info.sub===settings.subject&&
   info.email_verified===true&&typeof info.email==='string'&&info.email.trim().toLowerCase()===settings.email
-function page(failed=false){
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>Komplyint ID · Administrator sign-in</title><style>'+css+'</style></head><body><main><section class="identity"><div class="brand"><img src="/brand/komplyint.svg" width="1088" height="783" alt="Komplyint"></div><p class="eyebrow">Komplyint ID · Private administration</p><h1>Sign in to Insights.</h1><p>Authorized administrators only. Multifactor authentication is required.</p>'+(failed?'<p role="alert" class="notice">Sign-in could not be completed. Please start a new sign-in.</p>':'')+'<form method="post" action="/auth/login"><button type="submit">Continue securely</button></form><a class="back" href="https://www.komplyint.fi/">Back to Komplyint</a><p class="foot">Your free business tools remain available without signing in.</p></section></main></body></html>'
+function page(settings,failed=false){
+  const google=!!settings.googleIdp
+  const googleForm=google?'<form class="google-form" method="post" action="/auth/login?provider=google"><button class="google-button" type="submit" aria-label="Continue with Google"><img src="/brand/google-continue.png" width="189" height="40" alt=""></button></form><div class="separator" aria-hidden="true"><span>or</span></div>':''
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>Komplyint ID · Insights</title><style>'+css+'</style></head><body><main class="identity-layout"><section class="story" aria-labelledby="story-title"><a class="brand" href="https://www.komplyint.fi/" aria-label="Komplyint home"><img src="/brand/komplyint.svg" width="1088" height="783" alt="Komplyint"></a><div class="story-copy"><h2 id="story-title">One view of your products.</h2><p>Review usage and outcomes across your Komplyint applications in one private workspace.</p></div><p class="story-foot">Aggregate insights. No private customer calculations.</p></section><section class="identity" aria-labelledby="signin-title"><p class="product-name">Komplyint ID / Insights</p><h1 id="signin-title">Sign in to Insights.</h1><p class="description">Use your authorized administrator account. Multifactor authentication is required.</p>'+(failed?'<p role="alert" class="notice">Sign-in could not be completed. Start a new sign-in, or check your administrator account and verification method.</p>':'')+'<div class="actions">'+googleForm+'<form method="post" action="/auth/login"><button class="primary" type="submit">Continue securely</button></form></div><p class="access-note">For authorized administrators only. Signing in does not grant access to customer workspaces.</p><div class="guest"><strong>Using a free business tool?</strong><p>No account or subscription is needed for free calculations.</p><a class="back" href="https://www.komplyint.fi/">Explore Komplyint</a></div></section><footer>Komplyint Oy · Private administration</footer></main></body></html>'
 }
+
 export function createOidcAdmin({env=process.env,clock=Date.now,fetchImpl=fetch,audit=(event)=>console.info(JSON.stringify({component:'insights-admin',event,time:new Date().toISOString()}))}={}){
   const settings=readOidcConfig(env)
   if(!settings)return null
@@ -75,26 +85,32 @@ export function createOidcAdmin({env=process.env,clock=Date.now,fetchImpl=fetch,
     if(cookies.length)res.setHeader('Set-Cookie',cookies)
     return send(res,303,'','text/plain; charset=utf-8')
   }
-  function failed(res,send,status=403){audit('login_denied');return send(res,status,page(true),'text/html; charset=utf-8','identity')}
+  const pageKind=settings.googleIdp?'identity-google':'identity'
+  function failed(res,send,status=403){audit('login_denied');return send(res,status,page(settings,true),'text/html; charset=utf-8',pageKind)}
   async function handle(req,res,url,send,deny){
     if(req.headers.host!=='admin.komplyint.fi')return deny(res)
     if(req.method==='GET'&&(url.pathname==='/auth/sign-in'||url.pathname==='/auth/logged-out')&&!url.search){
-      return send(res,200,page(),'text/html; charset=utf-8','identity')
+      return send(res,200,page(settings),'text/html; charset=utf-8',pageKind)
     }
-    if(req.method==='POST'&&url.pathname==='/auth/login'&&!url.search){
+    if(req.method==='POST'&&url.pathname==='/auth/login'){
       req.resume()
       if(req.headers.origin!==ADMIN_ORIGIN)return deny(res,403)
+      const google=url.search==='?provider=google'
+      if(url.search&&!google||google&&!settings.googleIdp)return deny(res)
       prune()
       const old=cookie(req,FLOW);if(old)flows.delete(sha(old))
-      if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8','identity')
+      if(flows.size>=64)return send(res,429,page(settings,true),'text/html; charset=utf-8',pageKind)
       revoke(req)
       try{
         const c=await config()
-        if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8','identity')
+        if(flows.size>=64)return send(res,429,page(settings,true),'text/html; charset=utf-8',pageKind)
         const token=random(),state=client.randomState(),nonce=client.randomNonce(),verifier=client.randomPKCECodeVerifier()
         const challenge=await client.calculatePKCECodeChallenge(verifier)
-        if(flows.size>=64)return send(res,429,page(true),'text/html; charset=utf-8','identity')
-        const to=client.buildAuthorizationUrl(c,{redirect_uri:REDIRECT,scope:'openid email',response_type:'code',code_challenge:challenge,code_challenge_method:'S256',state,nonce,prompt:'login',max_age:'300'})
+        if(flows.size>=64)return send(res,429,page(settings,true),'text/html; charset=utf-8',pageKind)
+        const scopes=['openid','email']
+        if(settings.orgDomain)scopes.push('urn:zitadel:iam:org:domain:primary:'+settings.orgDomain)
+        if(google)scopes.push('urn:zitadel:iam:org:idp:id:'+settings.googleIdp)
+        const to=client.buildAuthorizationUrl(c,{redirect_uri:REDIRECT,scope:scopes.join(' '),response_type:'code',code_challenge:challenge,code_challenge_method:'S256',state,nonce,prompt:'login',max_age:'300'})
         flows.set(sha(token),{state,nonce,verifier,until:clock()+FLOW_TTL})
         audit('login_started')
         return redirect(res,send,to.href,[setCookie(FLOW,token,FLOW_TTL),clear(SESSION)])

@@ -27,6 +27,11 @@ test('exact original owner SVG and deny incomplete OIDC settings',()=>{
   assert.equal(readOidcConfig({...env,KOMP_INSIGHTS_OWNER_SUBJECT:''}),null)
   assert.equal(readOidcConfig({...env,KOMP_INSIGHTS_OWNER_EMAIL:'*'}),null)
   assert.ok(readOidcConfig(env))
+  assert.equal(readOidcConfig(env).googleIdp,'')
+  assert.equal(readOidcConfig({...env,KOMP_INSIGHTS_GOOGLE_IDP_ID:'123456789'}).googleIdp,'')
+  assert.equal(readOidcConfig({...env,KOMP_INSIGHTS_GOOGLE_ENABLED:'1',KOMP_INSIGHTS_GOOGLE_IDP_ID:'https://evil.invalid'}).googleIdp,'')
+  assert.equal(readOidcConfig({...env,KOMP_INSIGHTS_OIDC_ORG_DOMAIN:'evil.invalid/path'}),null)
+  assert.equal(hash(readFileSync(new URL('../google-continue.png',import.meta.url))),'5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e')
 })
 test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, denial and logout over HTTP',async()=>{
   let now=Date.now(), pending, mode='valid', exchanges=0
@@ -49,7 +54,7 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
     throw Error('unexpected outbound network')
   }
   const store=openStore(':memory:','staging')
-  const server=createInsightsServer({store,grants:[],environment:'staging',clock:()=>now,adminOptions:{env,oidcFetchImpl:provider,audit:e=>audit.push(e)}})
+  const server=createInsightsServer({store,grants:[],environment:'staging',clock:()=>now,adminOptions:{env:{...env,KOMP_INSIGHTS_GOOGLE_ENABLED:'1',KOMP_INSIGHTS_GOOGLE_IDP_ID:'123456789',KOMP_INSIGHTS_OIDC_ORG_DOMAIN:'fixture.example.invalid'},oidcFetchImpl:provider,audit:e=>audit.push(e)}})
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
   const origin='http://127.0.0.1:'+server.address().port
   // Node's Fetch normalizes Host to the loopback URL. Use real node:http
@@ -67,12 +72,15 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
   })
   const post=(path,c='',o=ADMIN_ORIGIN)=>request(path,{method:'POST',headers:{Origin:o,...(c?{Cookie:c}:{})}})
   const get=(path,c='')=>request(path,{headers:c?{Cookie:c}:{}})
-  const start=async()=>{
-    const r=await post('/auth/login')
+  const start=async(google=false)=>{
+    const r=await post('/auth/login'+(google?'?provider=google':''))
     assert.equal(r.status,303)
     pending=new URL(r.headers.get('location'))
     assert.equal(pending.origin,ISSUER);assert.equal(pending.searchParams.get('redirect_uri'),ADMIN_ORIGIN+'/auth/callback')
     assert.equal(pending.searchParams.get('code_challenge_method'),'S256')
+    const scopes=pending.searchParams.get('scope').split(' ')
+    assert.ok(scopes.includes('urn:zitadel:iam:org:domain:primary:fixture.example.invalid'))
+    assert.equal(scopes.includes('urn:zitadel:iam:org:idp:id:123456789'),google)
     assert.ok(pending.searchParams.get('nonce'));assert.ok(pending.searchParams.get('state'))
     assert.match(r.headers.getSetCookie().join(' '),/Secure; HttpOnly; SameSite=Lax/)
     return cookie(r,FLOW)
@@ -84,9 +92,14 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
     assert.equal((await get('/admin/analytics/data')).status,404)
     assert.equal((await request('/admin/analytics/data',{headers:{'cf-access-authenticated-user-email':env.KOMP_INSIGHTS_OWNER_EMAIL,'cf-access-jwt-assertion':'forged'}})).status,404)
     assert.equal((await post('/auth/login','','https://evil.invalid')).status,403)
-    const page=await get('/auth/sign-in');assert.equal(page.status,200);assert.equal(page.headers.get('referrer-policy'),'same-origin');assert.match(page.headers.get('content-security-policy'),/form-action 'self' https:\/\/auth\.komplyint\.fi;/);const body=await page.text()
+    const page=await get('/auth/sign-in');assert.equal(page.status,200);assert.equal(page.headers.get('referrer-policy'),'same-origin');assert.match(page.headers.get('content-security-policy'),/form-action 'self' https:\/\/auth\.komplyint\.fi https:\/\/accounts\.google\.com;/);const body=await page.text()
     assert.match(body,/src="\/brand\/komplyint.svg"/);assert.match(body,/action="\/auth\/login"/);assert.doesNotMatch(body,/ZITADEL|Cloudflare/)
     const asset=await get('/brand/komplyint.svg');assert.equal(asset.status,200);assert.equal(hash(Buffer.from(await asset.arrayBuffer())),'6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c')
+    assert.match(body,/aria-label="Continue with Google"/)
+    assert.equal((await post('/auth/login?provider=google&provider=other')).status,404)
+    assert.equal((await post('/auth/login?provider=unknown')).status,404)
+    assert.equal((await post('/auth/login?provider=google','','https://evil.invalid')).status,403)
+    const googleAsset=await get('/brand/google-continue.png');assert.equal(googleAsset.status,200);assert.equal(hash(Buffer.from(await googleAsset.arrayBuffer())),'5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e')
     let flow=await start()
     assert.equal((await get(cb(),'' )).status,403)
     assert.equal((await get(cb('wrong'),flow)).status,403)
@@ -101,8 +114,12 @@ test('actual OIDC client, signature, browser-bound PKCE, MFA, owner session, den
     assert.equal((await get('/admin/analytics/data',session)).status,200)
     assert.equal((await post('/auth/logout',session)).status,303)
     assert.equal((await get('/admin/analytics/data',session)).status,404)
+    flow=await start(true)
+    const googleDone=await get(cb(),flow);assert.equal(googleDone.status,303)
+    const googleSession=cookie(googleDone,SESSION);assert.equal((await get('/admin/analytics/data',googleSession)).status,200)
+    assert.equal((await post('/auth/logout',googleSession)).status,303)
     for(const failure of ['outsider','wrong-aud','wrong-azp','wrong-nonce','no-mfa','forged','wrong-sub','unverified']){
-      mode=failure;flow=await start();const r=await get(cb(),flow)
+      mode=failure;flow=await start(true);const r=await get(cb(),flow)
       assert.equal(r.status,403,failure);assert.ok(!r.headers.getSetCookie().some(c=>c.startsWith(SESSION+'=')&&!c.includes('Max-Age=0')),failure)
     }
     mode='valid';flow=await start();now+=301000
@@ -124,4 +141,20 @@ test('missing config and unknown mode fail closed; no fallback to forwarded iden
       for(const path of ['/admin','/admin/analytics/data','/auth/sign-in'])assert.equal((await fetch(origin+path,{redirect:'manual',headers:{host:'admin.komplyint.fi','cf-access-authenticated-user-email':'owner@example.invalid'}})).status,404)
     }finally{await new Promise(resolve=>server.close(resolve));store.close()}
   }
+})
+
+test('unconfigured Google remains absent and direct request fails closed',async()=>{
+  const store=openStore(':memory:','staging')
+  const s=createInsightsServer({store,grants:[],environment:'staging',adminOptions:{env,oidcFetchImpl:()=>{throw Error('must not fetch')},audit:()=>{}}})
+  await new Promise(r=>s.listen(0,'127.0.0.1',r))
+  const request=(path,method='GET')=>new Promise((resolve,reject)=>{
+    const req=http.request({hostname:'127.0.0.1',port:s.address().port,path,method,headers:{Host:'admin.komplyint.fi',Origin:ADMIN_ORIGIN}},r=>{
+      const chunks=[];r.on('data',x=>chunks.push(x));r.on('end',()=>resolve({status:r.statusCode,body:Buffer.concat(chunks).toString(),headers:r.headers}))
+    });req.on('error',reject);req.end()
+  })
+  try{
+    const page=await request('/auth/sign-in')
+    assert.equal(page.status,200);assert.doesNotMatch(page.body,/Continue with Google|provider=google/);assert.doesNotMatch(page.headers['content-security-policy'],/accounts\.google\.com/)
+    assert.equal((await request('/auth/login?provider=google','POST')).status,404)
+  }finally{await new Promise(r=>s.close(r));store.close()}
 })

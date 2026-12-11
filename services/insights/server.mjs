@@ -6,7 +6,7 @@ import { loadGrants, authenticateProducer, eventError, readFilters } from './con
 import { openStore } from './store.mjs'
 import { renderDashboard } from './dashboard.mjs'
 import { verifyKomplyintAdmin } from './admin-access.mjs'
-import { createOidcAdmin, logo } from './oidc-admin.mjs'
+import { createOidcAdmin, logo, googleArtwork } from './oidc-admin.mjs'
 
 const headers={'Cache-Control':'private, no-store, max-age=0','X-Robots-Tag':'noindex, nofollow, noarchive','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",'Permissions-Policy':'camera=(), microphone=(), geolocation=()'}
 function send(res,status,value,contentType='application/json; charset=utf-8',pageKind=''){
@@ -14,8 +14,9 @@ function send(res,status,value,contentType='application/json; charset=utf-8',pag
   // Same-origin form navigation must retain a real Origin header; cross-origin
   // referrers remain forbidden. Only the identity entry may follow a form
   // redirect to our single pinned HTTPS issuer. API/callback defaults stay strict.
-  const pageHeaders=pageKind==='identity'||pageKind==='admin'?{'Referrer-Policy':'same-origin'}:{}
-  if(pageKind==='identity')pageHeaders['Content-Security-Policy']=headers['Content-Security-Policy'].replace("form-action 'self';","form-action 'self' https://auth.komplyint.fi;")
+  const identity=pageKind==='identity'||pageKind==='identity-google'
+  const pageHeaders=identity||pageKind==='admin'?{'Referrer-Policy':'same-origin'}:{}
+  if(identity)pageHeaders['Content-Security-Policy']=headers['Content-Security-Policy'].replace("form-action 'self';","form-action 'self' https://auth.komplyint.fi"+(pageKind==='identity-google'?" https://accounts.google.com":"")+";")
   res.writeHead(status,{...headers,...pageHeaders,'Content-Type':contentType,'Content-Length':Buffer.byteLength(body)})
   res.end(body)
 }
@@ -47,6 +48,7 @@ export function createInsightsServer({store,grants,environment,adminOptions={},c
       if(url.origin!=='http://insights.invalid'||req.url.startsWith('//'))return deny(res,400)
       if(req.method==='GET'&&url.pathname==='/healthz'&&!url.search)return send(res,200,{ok:true})
       if(req.method==='GET'&&url.pathname==='/brand/komplyint.svg'&&!url.search)return send(res,200,logo,'image/svg+xml')
+      if(req.method==='GET'&&url.pathname==='/brand/google-continue.png'&&!url.search)return send(res,200,googleArtwork,'image/png')
       if(url.pathname.startsWith('/auth/'))return oidc?await oidc.handle(req,res,url,send,deny):deny(res)
       if(req.method==='POST'&&url.pathname==='/_ingest/v1/events'&&!url.search){
         const now=clock()

@@ -7,7 +7,7 @@ import { openStore } from '../store.mjs'
 import { ADMIN_ORIGIN, ISSUER } from '../oidc-admin.mjs'
 // Browser rendering and actual form navigation only, no real provider traffic.
 // The relay emulates Caddy's canonical host and TLS origin for this loopback fixture.
-const env={KOMP_INSIGHTS_AUTH_MODE:'oidc',KOMP_INSIGHTS_OIDC_CLIENT_ID:'browser-fixture-client',KOMP_INSIGHTS_OWNER_SUBJECT:'fixture-owner',KOMP_INSIGHTS_OWNER_EMAIL:'owner@example.invalid'}
+const env={KOMP_INSIGHTS_AUTH_MODE:'oidc',KOMP_INSIGHTS_OIDC_CLIENT_ID:'browser-fixture-client',KOMP_INSIGHTS_OWNER_SUBJECT:'fixture-owner',KOMP_INSIGHTS_OWNER_EMAIL:'owner@example.invalid',KOMP_INSIGHTS_GOOGLE_ENABLED:'1',KOMP_INSIGHTS_GOOGLE_IDP_ID:'123456789'}
 const metadata={issuer:ISSUER,authorization_endpoint:ISSUER+'/oauth/v2/authorize',token_endpoint:ISSUER+'/oauth/v2/token',jwks_uri:ISSUER+'/oauth/v2/keys',userinfo_endpoint:ISSUER+'/oidc/v1/userinfo',response_types_supported:['code'],grant_types_supported:['authorization_code'],subject_types_supported:['public'],id_token_signing_alg_values_supported:['RS256'],token_endpoint_auth_methods_supported:['none'],code_challenge_methods_supported:['S256']}
 const store=openStore(':memory:','staging')
 const app=createInsightsServer({store,grants:[],environment:'staging',adminOptions:{env,oidcFetchImpl:async(input)=>{
@@ -28,9 +28,9 @@ try{
   // Never send synthetic OAuth parameters to a real provider. DNS is disabled
   // except loopback, and every external page request is handled by CDP.
   browser=await chromium.launch({args:['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']})
-  for(const [name,width,height] of [['desktop',1440,1000],['mobile',320,760]]){
-    const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce',serviceWorkers:'block'})
-    const authRequests=[],interceptionErrors=[]
+  for(const [name,width,height,theme,google] of [['desktop-dark',1440,1000,'dark',true],['desktop-light',1440,1000,'light',false],['mobile-dark',320,760,'dark',true],['mobile-light',390,844,'light',false]]){
+    const page=await browser.newPage({viewport:{width,height},colorScheme:theme,reducedMotion:'reduce',serviceWorkers:'block'})
+    const authRequests=[],googleRequests=[],interceptionErrors=[]
     const marker='Synthetic provider endpoint — no actual sign-in'
     // Playwright's route handler covers only the initial redirect-chain URL.
     // CDP Fetch reports each redirect hop independently before network access.
@@ -43,11 +43,12 @@ try{
           await cdp.send('Fetch.continueRequest',{requestId})
         }else if(u.origin===ISSUER&&u.pathname==='/oauth/v2/authorize'&&request.method==='GET'){
           authRequests.push(u)
-          await cdp.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[
-            {name:'Content-Type',value:'text/plain; charset=utf-8'},
-            {name:'Cache-Control',value:'no-store'}
-          ],body:Buffer.from(marker).toString('base64')})
-        }else if(u.origin===ISSUER&&u.pathname==='/favicon.ico'){
+          if(google)await cdp.send('Fetch.fulfillRequest',{requestId,responseCode:302,responseHeaders:[{name:'Location',value:'https://accounts.google.com/o/oauth2/v2/auth?fixture=1'}]})
+          else await cdp.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'text/plain; charset=utf-8'},{name:'Cache-Control',value:'no-store'}],body:Buffer.from(marker).toString('base64')})
+        }else if(u.href==='https://accounts.google.com/o/oauth2/v2/auth?fixture=1'&&google&&request.method==='GET'){
+          googleRequests.push(u)
+          await cdp.send('Fetch.fulfillRequest',{requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'text/plain; charset=utf-8'},{name:'Cache-Control',value:'no-store'}],body:Buffer.from(marker).toString('base64')})
+        }else if((u.origin===ISSUER||u.origin==='https://accounts.google.com')&&u.pathname==='/favicon.ico'){
           await cdp.send('Fetch.fulfillRequest',{requestId,responseCode:204})
         }else{
           interceptionErrors.push('Unexpected browser network destination: '+u.origin+u.pathname)
@@ -66,33 +67,38 @@ try{
     assert.ok(await image.evaluate(e=>e.complete&&e.naturalWidth>0&&e.naturalHeight>0&&getComputedStyle(e).filter==='none'))
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
     assert.doesNotMatch(await page.locator('body').innerText(),/ZITADEL|Cloudflare/)
-    assert.equal(await page.locator('form').getAttribute('action'),'/auth/login')
+    assert.equal(await page.locator('form:has(.primary)').getAttribute('action'),'/auth/login')
+    const googleButton=page.getByRole('button',{name:'Continue with Google',exact:true});assert.ok(await googleButton.isVisible())
+    assert.ok(await googleButton.locator('img').evaluate(e=>e.complete&&e.naturalWidth===378&&e.naturalHeight===80&&getComputedStyle(e).filter==='none'))
     await page.screenshot({path:'insights-visual/identity-'+name+'.png',fullPage:true})
     const messages=[]
     page.on('console',m=>{if(m.type()==='error')messages.push(m.text())})
-    const responsePromise=page.waitForResponse(r=>r.url()===localOrigin+'/auth/login'&&r.request().method()==='POST',{timeout:10000})
-    await page.getByRole('button',{name:'Continue securely'}).click({noWaitAfter:true})
+    const responsePromise=page.waitForResponse(r=>r.url()===localOrigin+'/auth/login'+(google?'?provider=google':'')&&r.request().method()==='POST',{timeout:10000})
+    const action=google?googleButton:page.getByRole('button',{name:'Continue securely'});await action.focus();assert.ok(await action.evaluate(e=>document.activeElement===e&&getComputedStyle(e).outlineStyle!=='none'))
+    await action.press('Enter',{noWaitAfter:true})
     const response=await responsePromise
     assert.equal(response.status(),303,'real form POST must redirect; browser errors: '+messages.join(' | '))
     assert.equal(new URL(response.headers()['location']).origin,ISSUER)
-    await page.waitForURL(u=>u.origin===ISSUER&&u.pathname==='/oauth/v2/authorize',{timeout:10000})
+    await page.waitForURL(u=>google?u.origin==='https://accounts.google.com'&&u.pathname==='/o/oauth2/v2/auth':u.origin===ISSUER&&u.pathname==='/oauth/v2/authorize',{timeout:10000})
     // A changed URL alone is insufficient: require the actual synthetic
     // document, a single intercepted GET and the complete PKCE parameters.
     await page.getByText(marker,{exact:true}).waitFor({state:'visible',timeout:10000})
     assert.deepEqual(interceptionErrors,[])
     assert.equal(authRequests.length,1)
+    assert.equal(googleRequests.length,google?1:0)
     const [authRequest]=authRequests
     assert.equal(authRequest.href,response.headers()['location'])
     assert.equal(authRequest.searchParams.get('client_id'),env.KOMP_INSIGHTS_OIDC_CLIENT_ID)
     assert.equal(authRequest.searchParams.get('redirect_uri'),ADMIN_ORIGIN+'/auth/callback')
     assert.equal(authRequest.searchParams.get('code_challenge_method'),'S256')
     assert.equal(authRequest.searchParams.get('response_type'),'code')
+    assert.equal(authRequest.searchParams.get('scope').split(' ').includes('urn:zitadel:iam:org:idp:id:123456789'),google)
     assert.ok(authRequest.searchParams.get('state'))
     assert.ok(authRequest.searchParams.get('nonce'))
     assert.match(authRequest.searchParams.get('code_challenge'),/^[A-Za-z0-9_-]{43}$/)
     await page.close()
   }
-  console.log('PASS: exact official brand on 1440/320px sign-in, no overflow/vendor text; real form initiates OIDC PKCE to fixture provider')
+  console.log('PASS: official Komplyint and supplied Google artwork on desktop/mobile light/dark; keyboard form and isolated OIDC/Google redirect; no overflow/vendor text')
 }finally{
   if(browser)await browser.close()
   await new Promise(r=>relay.close(r));await new Promise(r=>app.close(r));store.close()
