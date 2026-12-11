@@ -1,13 +1,13 @@
 {
   "upstream": "https://github.com/zitadel/zitadel",
-  "revision": "101343ad87aef7b0eea7c3522d519308e0ea9547",
-  "tag": "v4.19.4",
+  "revision": "f880ef0fb5d9036863b7ff8215fbf01ee90db53f",
+  "tag": "v4.22.0",
   "license": "apps/login/LICENSE",
   "licenseBlob": "89f750f2aba5d99a6de68893457acb92593fc67c",
   "edits": [
     {
       "path": "apps/login/src/app/(login)/layout.tsx",
-      "preimage": "aee7c1d7391cc35f9f4b7b0d2e1c5a9983e00b0b",
+      "preimage": "99317af3fe413d8d780b216ab554948bd4857560",
       "overlay": "overlay/src/app/(login)/layout.tsx"
     },
     {
@@ -27,12 +27,12 @@
     },
     {
       "path": "apps/login/src/app/(login)/loginname/page.tsx",
-      "preimage": "7b12c1e4f2f09692c01fdd96eecf74315ebbbe7a",
+      "preimage": "72fff97dc28a47fd3678dfa355faca7457e2ce65",
       "overlay": "overlay/src/app/(login)/loginname/page.tsx"
     },
     {
       "path": "apps/login/src/app/(login)/register/page.tsx",
-      "preimage": "ce799e366234a8e4a8a2e54cde6bb7911d35108d",
+      "preimage": "2b3b53859a0833aedb0eb18486d0cca47506c8a8",
       "overlay": "overlay/src/app/(login)/register/page.tsx"
     },
     {
@@ -47,7 +47,7 @@
     },
     {
       "path": "apps/login/src/app/global-error.tsx",
-      "preimage": "db56324c7c42067450e1405b2ab23215d9f72e43",
+      "preimage": "0ecee44724f3e2bd9e976e536c8321452cdaa36a",
       "overlay": "overlay/src/app/global-error.tsx"
     },
     {
