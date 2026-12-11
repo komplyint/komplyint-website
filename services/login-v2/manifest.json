@@ -64,6 +64,11 @@
       "path": "apps/login/src/components/komplyint-presentation.test.tsx",
       "preimage": null,
       "overlay": "overlay/src/components/komplyint-presentation.test.tsx"
+    },
+    {
+      "path": "apps/login/src/app/global-error.test.tsx",
+      "preimage": "0591c2b45107365ac43bb72f481df08183f76777",
+      "overlay": "overlay/src/app/global-error.test.tsx"
     }
   ],
   "assets": [
