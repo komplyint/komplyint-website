@@ -31,9 +31,10 @@ sed -e 's/^PROXY_HTTP_PUBLISHED_PORT=.*/PROXY_HTTP_PUBLISHED_PORT=127.0.0.1:8888
     -e "s|^ZITADEL_DATABASE_POSTGRES_DSN=.*|ZITADEL_DATABASE_POSTGRES_DSN=postgresql://postgres:$db@postgres:5432/zitadel?sslmode=disable|" \
     -e "s/^SMOKE_TEST_ADMIN_PASSWORD=.*/SMOKE_TEST_ADMIN_PASSWORD=$SMOKE_TEST_ADMIN_PASSWORD/" \
     .env.test > "$tmp/fixture.env"
-docker pull ghcr.io/zitadel/zitadel:v4.22.0
-api="$(docker image inspect ghcr.io/zitadel/zitadel:v4.22.0 --format '{{index .RepoDigests 0}}')"
-[[ "$api" =~ ^ghcr\.io/zitadel/zitadel@sha256:[0-9a-f]{64}$ ]]
+# Exact released API digest observed in qualification 48886793214.
+api=ghcr.io/zitadel/zitadel@sha256:03f2e7d52ca60eee277cc8938b2fe65c4d72c19fe86fa9bfc43710e92939d322
+docker pull "$api"
+docker image inspect "$api" >/dev/null
 docker image inspect "komplyint-login-v2:$GITHUB_SHA" >/dev/null
 # Retain the official same-origin Traefik routes and separate fresh DB.
 # Disable self-registration only within this ephemeral administrator fixture.
@@ -47,6 +48,7 @@ services:
   zitadel-login:
     image: komplyint-login-v2:$GITHUB_SHA
     pull_policy: never
+    user: nextjs
     environment:
       OTEL_SDK_DISABLED: "true"
 YAML
@@ -63,22 +65,44 @@ cleanup() {
 }
 trap cleanup EXIT
 "${compose[@]}" config --quiet
+# Start the API first; transfer only the disposable Login Client token's
+# ownership to the image's existing nonroot user. The bootstrap mount on the
+# Login container remains read-only. Never adjust a production volume.
+"${compose[@]}" up -d --wait --wait-timeout 240 postgres zitadel-api
+bootstrap="${project}_zitadel-bootstrap"
+[[ "$(docker volume inspect "$bootstrap" --format '{{index .Labels "com.docker.compose.project"}}')" == "$project" ]]
+docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
+  --mount "type=volume,source=$bootstrap,target=/zitadel/bootstrap" \
+  "komplyint-login-v2:$GITHUB_SHA" -ec 'test -s /zitadel/bootstrap/login-client.pat; chown 1001 /zitadel/bootstrap/login-client.pat; chmod 0400 /zitadel/bootstrap/login-client.pat'
 "${compose[@]}" up -d --wait --wait-timeout 240
+[[ "$("${compose[@]}" exec -T zitadel-login id -u)" == 1001 ]]
+"${compose[@]}" exec -T zitadel-login sh -ec 'test -r /zitadel/bootstrap/login-client.pat; test -s /app/apps/login/public/komplyint/logo.svg; test -s /app/apps/login/public/komplyint/google-continue.png'
 
 # Real upstream startup credentials must remain mandatory. Test healthy/ready,
 # invalid auth request and exact original assets through the running backend.
 base=http://localhost:8888/ui/v2/login
-curl --fail --silent --show-error --max-time 20 "$base/healthy" >/dev/null
-curl --fail --silent --show-error --max-time 20 "$base/ready" >/dev/null
-[[ "$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' "$base/login")" == 400 ]]
-curl --fail --silent --show-error --max-time 20 "$base/komplyint/logo.svg" -o "$tmp/logo.svg"
-curl --fail --silent --show-error --max-time 20 "$base/komplyint/google-continue.png" -o "$tmp/google-continue.png"
+# Report the exact failing path/status; retain strict assertions on every path.
+probe() {
+  local path="$1" want="$2" output="$3" actual
+  actual="$(curl --noproxy '*' --silent --show-error --max-time 30 -o "$output" -w '%{http_code}' "$base/$path")"
+  printf 'Fixture GET /ui/v2/login/%s -> %s (expected %s)\n' "$path" "$actual" "$want"
+  [[ "$actual" == "$want" ]]
+}
+probe healthy 200 /dev/null
+probe ready 200 /dev/null
+probe login 400 /dev/null
+probe komplyint/logo.svg 200 "$tmp/logo.svg"
+probe komplyint/google-continue.png 200 "$tmp/google-continue.png"
 (cd "$tmp"; printf '%s\n' \
   '6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c  logo.svg' \
   '5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e  google-continue.png' | sha256sum -c -)
 echo 'PASS: actual backend readiness, malformed authentication request refusal, exact original assets'
 # Never print credentials or save traces containing passwords or tokens.
-export KOMP_FIXTURE_ADMIN_PAT="$("${compose[@]}" exec -T zitadel-api cat /zitadel/bootstrap/admin.pat)"
+# The official API image need not contain shell utilities. Read the admin PAT
+# with the existing candidate's shell, no network and read-only fixture mount.
+export KOMP_FIXTURE_ADMIN_PAT="$(docker run --rm --network none --user 0:0 --entrypoint /bin/cat \
+  --mount "type=volume,source=$bootstrap,target=/zitadel/bootstrap,readonly" \
+  "komplyint-login-v2:$GITHUB_SHA" /zitadel/bootstrap/admin.pat)"
 [[ -n "$KOMP_FIXTURE_ADMIN_PAT" ]]
 printf '::add-mask::%s\n' "$KOMP_FIXTURE_ADMIN_PAT"
 export PLAYWRIGHT_BASE_URL=http://localhost:8888
