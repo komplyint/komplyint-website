@@ -47,6 +47,8 @@ services:
   zitadel-login:
     image: komplyint-login-v2:$GITHUB_SHA
     pull_policy: never
+    environment:
+      OTEL_SDK_DISABLED: "true"
 YAML
 compose=(docker compose --env-file "$tmp/fixture.env" -f "$root/deploy/compose/docker-compose.yml" -f "$root/deploy/compose/docker-compose.test.yml" -f "$tmp/komp.yml" -p "$project")
 cleanup() {
@@ -62,6 +64,19 @@ cleanup() {
 trap cleanup EXIT
 "${compose[@]}" config --quiet
 "${compose[@]}" up -d --wait --wait-timeout 240
+
+# Real upstream startup credentials must remain mandatory. Test healthy/ready,
+# invalid auth request and exact original assets through the running backend.
+base=http://localhost:8888/ui/v2/login
+curl --fail --silent --show-error --max-time 20 "$base/healthy" >/dev/null
+curl --fail --silent --show-error --max-time 20 "$base/ready" >/dev/null
+[[ "$(curl --silent --show-error --max-time 20 -o /dev/null -w '%{http_code}' "$base/login")" == 400 ]]
+curl --fail --silent --show-error --max-time 20 "$base/komplyint/logo.svg" -o "$tmp/logo.svg"
+curl --fail --silent --show-error --max-time 20 "$base/komplyint/google-continue.png" -o "$tmp/google-continue.png"
+(cd "$tmp"; printf '%s\n' \
+  '6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c  logo.svg' \
+  '5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e  google-continue.png' | sha256sum -c -)
+echo 'PASS: actual backend readiness, malformed authentication request refusal, exact original assets'
 # Never print credentials or save traces containing passwords or tokens.
 export KOMP_FIXTURE_ADMIN_PAT="$("${compose[@]}" exec -T zitadel-api cat /zitadel/bootstrap/admin.pat)"
 [[ -n "$KOMP_FIXTURE_ADMIN_PAT" ]]
@@ -79,4 +94,4 @@ unset KOMP_FIXTURE_ADMIN_PAT
 mkdir -p "$here/../fixture-evidence"
 printf '%s\n' "$api" > "$here/../fixture-evidence/api-image.txt"
 docker image inspect "komplyint-login-v2:$GITHUB_SHA" --format '{{.Id}}' > "$here/../fixture-evidence/login-image-id.txt"
-printf '%s\n' 'PASS: upstream administrator smoke and custom password/TOTP/branding browser tests' > "$here/../fixture-evidence/result.txt"
+printf '%s\n' 'PASS: matched-provider health, readiness, malformed request, exact assets, administrator smoke and custom password/TOTP/branding browser tests' > "$here/../fixture-evidence/result.txt"
