@@ -1,0 +1,90 @@
+name: ID-003B customer Google initiation
+on:
+  push:
+    branches:
+      - feature/id003b-google-readiness-20261212
+    paths:
+      - 'services/insights/google-provider-gate.mjs'
+      - 'services/insights/tests/google-provider-gate.test.mjs'
+      - 'services/login-v2/fixture/**'
+      - '.github/workflows/id003b-google-readiness.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: id003b-google-initiation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA: 2e87948cf18aaa64fad7b175412e6c1da3d72aaf
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test provider readiness and negative authorization contracts
+        run: |
+          node --check services/insights/google-provider-gate.mjs
+          bash -n services/login-v2/fixture/run-provider.sh
+          node --test services/insights/tests/google-provider-gate.test.mjs
+      - name: Retrieve exact previously qualified owner-accepted image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16576746535/zip" > "$RUNNER_TEMP/qualified.zip"
+          printf '%s  %s\n' '466dc95f11736830c7d418b7f21a11f61948e32903da033463fe806cb8b1ec54' "$RUNNER_TEMP/qualified.zip" | sha256sum -c -
+          bash deploy/ovh/activate-id002d-preview.sh --verify "$RUNNER_TEMP/qualified.zip"
+          mkdir "$RUNNER_TEMP/qualified"
+          unzip -q "$RUNNER_TEMP/qualified.zip" -d "$RUNNER_TEMP/qualified"
+          cd "$RUNNER_TEMP/qualified"
+          sha256sum --strict -c SHA256SUMS
+          test "$(cat source-sha.txt)" = "$KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA"
+          test "$(cat upstream-sha.txt)" = f880ef0fb5d9036863b7ff8215fbf01ee90db53f
+          docker load -i login-image.tar.gz
+          tag="komplyint-login-v2:$KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA"
+          id=$(docker image inspect "$tag" --format '{{.Id}}')
+          test "$id" = "$(cat image-id.txt)" || test "$id" = sha256:ea96e9a3486fe965ed8ea723c82857e0378c4f8f154243f2d312b7e4f48ea997 || test "$id" = sha256:0190bd198638b441590cff9e056e6da7d5be0407a877a972e0a80be392a15fdb
+          test "$(docker image inspect "$tag" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA"
+          test "$(docker image inspect "$tag" --format '{{.Config.User}}')" = nextjs
+      - uses: actions/checkout@v4
+        with:
+          repository: zitadel/zitadel
+          ref: f880ef0fb5d9036863b7ff8215fbf01ee90db53f
+          path: upstream
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.30.3
+          run_install: false
+          package_json_file: upstream/package.json
+      - name: Reuse previously qualified frozen test dependencies
+        run: |
+          node services/login-v2/security-lock.mjs upstream
+          cmp upstream/pnpm-lock.yaml "$RUNNER_TEMP/qualified/pnpm-lock.yaml"
+          cmp upstream/pnpm-workspace.yaml "$RUNNER_TEMP/qualified/pnpm-workspace.yaml"
+          cd upstream
+          pnpm install --frozen-lockfile --filter @zitadel/login... --filter @zitadel/zitadel --filter @zitadel/compose
+          pnpm audit --prod --audit-level high
+      - name: Actual isolated Google provider initiation on the exact qualified image
+        run: bash services/login-v2/fixture/run-provider.sh upstream google
+      - name: Retain limited Google-initiation receipt
+        run: |
+          mkdir -p google-initiation-evidence
+          cp services/login-v2/fixture-evidence/google-result.txt services/login-v2/fixture-evidence/api-image.txt services/login-v2/fixture-evidence/login-image-id.txt google-initiation-evidence/
+          printf '%s\n' "$GITHUB_SHA" > google-initiation-evidence/test-source-sha.txt
+          printf '%s\n' "$KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA" > google-initiation-evidence/tested-image-source-sha.txt
+          (cd google-initiation-evidence && sha256sum *.txt > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: id003b-google-initiation-evidence
+          path: google-initiation-evidence/
+          if-no-files-found: error
+          retention-days: 7
