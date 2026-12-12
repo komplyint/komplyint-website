@@ -4,8 +4,7 @@ on:
     paths:
       - 'services/login-v2/**'
       - '.github/workflows/komplyint-login-v2.yml'
-      - 'services/insights/komplyint-logo.svg'
-      - 'services/insights/google-continue.png'
+      - 'services/insights/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +14,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       CI: 'true'
       NX_DAEMON: 'false'
@@ -34,12 +33,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: zitadel/zitadel
-          ref: 101343ad87aef7b0eea7c3522d519308e0ea9547
+          ref: f880ef0fb5d9036863b7ff8215fbf01ee90db53f
           path: upstream
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
       - name: Apply exact licensed presentation overlay
         run: node services/login-v2/prepare.mjs upstream
       - uses: pnpm/action-setup@v4
@@ -47,18 +46,52 @@ jobs:
           version: 10.30.3
           run_install: false
           package_json_file: upstream/package.json
+      - name: Restore exact previously audited security lock
+        run: |
+          node --check services/login-v2/security-lock.mjs
+          bash -n services/login-v2/fixture/run-provider.sh
+          node services/login-v2/security-lock.mjs upstream
       - name: Install pinned upstream workspace
+        id: install
         working-directory: upstream
-        run: pnpm install --frozen-lockfile --filter @zitadel/login... --filter @zitadel/zitadel
-      - name: Audit production dependency graph
-        working-directory: upstream
-        run: pnpm audit --prod --audit-level high
+        run: pnpm install --frozen-lockfile --filter @zitadel/login... --filter @zitadel/zitadel --filter @zitadel/compose
       - name: Build upstream Login V2 using its own build target
         working-directory: upstream
         run: pnpm nx run --nxBail @zitadel/login:build --skip-nx-cache
+      - name: Place exact public assets beside the nested standalone server
+        working-directory: upstream
+        run: |
+          set -euo pipefail
+          standalone=apps/login/.next/standalone
+          test -f "$standalone/apps/login/next-server.js"
+          test -d "$standalone/apps/login/.next/static"
+          test -d "$standalone/public"
+          # The upstream monorepo build places public at the archive root.
+          # The generated server runs from apps/login, not that archive root.
+          mkdir -p "$standalone/apps/login/public"
+          cp -a "$standalone/public/." "$standalone/apps/login/public/"
+          diff -qr "$standalone/public" "$standalone/apps/login/public"
+          (cd "$standalone/apps/login/public/komplyint"; printf '%s\n' \
+            '6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c  logo.svg' \
+            '5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e  google-continue.png' | sha256sum -c -)
       - name: Run existing and new Login V2 tests
         working-directory: upstream
-        run: pnpm --filter @zitadel/login test-unit
+        run: |
+          # Upstream unit tests explicitly test default theme behavior.
+          # Unset only build-time presentation variables for the test process.
+          env -u NEXT_PUBLIC_THEME_ROUNDNESS -u NEXT_PUBLIC_THEME_LAYOUT -u NEXT_PUBLIC_THEME_APPEARANCE -u NEXT_PUBLIC_THEME_SPACING -u NEXT_PUBLIC_THEME_BACKGROUND_IMAGE pnpm --filter @zitadel/login test-unit
+      - name: Audit production dependency graph (mandatory, no waiver)
+        if: ${{ always() && steps.install.outcome == 'success' }}
+        working-directory: upstream
+        run: pnpm audit --prod --audit-level high
+      - name: Retain reviewable security-lock evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: komplyint-login-v2-security-lock
+          path: services/login-v2/dependency-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Build isolated immutable candidate, no deployment
         working-directory: upstream
         run: |
@@ -68,24 +101,38 @@ jobs:
           test -n "$base"
           printf '%s\n' "$base" > ../services/login-v2/runtime-base.txt
           sed -i "1s|FROM node:24-alpine|FROM $base|" apps/login/Dockerfile
-          docker build --label org.opencontainers.image.revision="$GITHUB_SHA" --label komplyint.upstream=101343ad87aef7b0eea7c3522d519308e0ea9547 -t "komplyint-login-v2:$GITHUB_SHA" -f apps/login/Dockerfile apps/login
+          docker build --label org.opencontainers.image.revision="$GITHUB_SHA" --label komplyint.upstream=f880ef0fb5d9036863b7ff8215fbf01ee90db53f -t "komplyint-login-v2:$GITHUB_SHA" -f apps/login/Dockerfile apps/login
           test "$(docker image inspect "komplyint-login-v2:$GITHUB_SHA" --format '{{.Config.User}}')" = nextjs
-      - name: Smoke test isolated real server and original assets
+      - name: Verify missing credentials fail closed in nonroot image
         run: |
           set -euo pipefail
           docker run -d --name komp-login-v2-ci --network none \
             -e HOSTNAME=127.0.0.1 \
             -e ZITADEL_API_URL=http://127.0.0.1:8080 \
+            -e ZITADEL_SERVICE_USER_TOKEN= \
             -e ZITADEL_SERVICE_USER_TOKEN_FILE= \
-            -e CSP_FETCH_ENABLED=false \
+            -e ZITADEL_LOGINCLIENT_KEYFILE= \
+            -e OTEL_SDK_DISABLED=true \
             -e ZITADEL_SESSION_COOKIE_SECRET="$(openssl rand -base64 32)" \
             "komplyint-login-v2:$GITHUB_SHA"
-          for i in $(seq 1 40); do
-            if docker exec komp-login-v2-ci node /app/healthcheck.mjs /ui/v2/login/healthy; then break; fi
-            sleep 2
-          done
-          docker exec komp-login-v2-ci node /app/healthcheck.mjs /ui/v2/login/healthy
-          docker exec komp-login-v2-ci node -e 'const a=require("node:assert/strict");(async()=>{const r=await fetch("http://127.0.0.1:3000/ui/v2/login/login",{redirect:"manual"});a.equal(r.status,400);for(const [p,h] of [["logo.svg","6cd1ec1c575c050a90717f031599581b953dcda712da0b90bf97d0f9db70794c"],["google-continue.png","5fbc34ec74f1c13ce098fcb2f1702e039609564d65082ca79aaea4447e3af35e"]]){const x=await fetch("http://127.0.0.1:3000/ui/v2/login/komplyint/"+p);a.equal(x.status,200);a.equal(require("node:crypto").createHash("sha256").update(Buffer.from(await x.arrayBuffer())).digest("hex"),h)}})().catch(e=>{console.error(e);process.exit(1)})'
+          rc=$(timeout 60 docker wait komp-login-v2-ci) || {
+            docker logs --tail 30 komp-login-v2-ci
+            exit 1
+          }
+          test "$rc" = 1
+          docker logs komp-login-v2-ci > /tmp/komp-login-negative.log 2>&1
+          grep -F 'No API credentials configured' /tmp/komp-login-negative.log
+          echo 'PASS: nonroot candidate fails closed without required credentials'
+      - name: Verify nonroot matched API readiness, exact assets, password and TOTP
+        run: bash services/login-v2/fixture/run-provider.sh upstream password
+      - name: Verify actual Insights OIDC owner authorization, MFA, replay and logout
+        run: bash services/login-v2/fixture/run-provider.sh upstream oidc
+      - name: Verify actual customer organization signup, verification, recovery and unpaid account
+        run: bash services/login-v2/fixture/run-provider.sh upstream customer
+      - name: Verify customer Google provider policy and fail-closed authorization contracts
+        run: node --test services/insights/tests/google-provider-gate.test.mjs
+      - name: Verify actual customer Google initiation and cancellation
+        run: bash services/login-v2/fixture/run-provider.sh upstream google
       - name: Package exact image and licensing evidence
         run: |
           set -euo pipefail
@@ -96,15 +143,20 @@ jobs:
           cp upstream/apps/login/LICENSE login-release/LICENSE-login.txt
           cp upstream/LICENSE login-release/LICENSE-upstream.txt
           cp upstream/pnpm-lock.yaml login-release/pnpm-lock.yaml
+          cp upstream/pnpm-workspace.yaml login-release/pnpm-workspace.yaml
+          cp services/login-v2/dependency-evidence/security-lock-receipt.json login-release/
+          cp services/login-v2/fixture-evidence/api-image.txt services/login-v2/fixture-evidence/result.txt services/login-v2/fixture-evidence/oidc-result.txt services/login-v2/fixture-evidence/customer-result.txt services/login-v2/fixture-evidence/mail-image.txt services/login-v2/fixture-evidence/google-result.txt login-release/
+          cp services/insights/package-lock.json login-release/insights-package-lock.json
+          cmp services/login-v2/fixture-evidence/login-image-id.txt login-release/image-id.txt
           cp services/login-v2/overlay-receipt.json services/login-v2/runtime-base.txt login-release/
           docker save "komplyint-login-v2:$GITHUB_SHA" | gzip -1 > login-release/login-image.tar.gz
-          (cd login-release; sha256sum source-sha.txt upstream-sha.txt image-id.txt LICENSE-login.txt LICENSE-upstream.txt pnpm-lock.yaml overlay-receipt.json runtime-base.txt login-image.tar.gz > SHA256SUMS)
+          (cd login-release; sha256sum source-sha.txt upstream-sha.txt image-id.txt LICENSE-login.txt LICENSE-upstream.txt pnpm-lock.yaml pnpm-workspace.yaml security-lock-receipt.json api-image.txt result.txt oidc-result.txt customer-result.txt mail-image.txt google-result.txt insights-package-lock.json overlay-receipt.json runtime-base.txt login-image.tar.gz > SHA256SUMS)
       - name: Stop isolated fixture
         if: always()
         run: docker rm -f komp-login-v2-ci 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         with:
-          name: komplyint-login-v2-candidate
+          name: komplyint-login-v2-v4.22.0-exact-lock-candidate
           path: login-release/
           if-no-files-found: error
           retention-days: 7

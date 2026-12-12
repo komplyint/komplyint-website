@@ -111,7 +111,10 @@ html {
 .komp-auth-card > div:first-of-type > .ztdl-p{text-align:center}
 .komp-auth-card form,.komp-auth-card label,.komp-auth-card input{min-width:0}
 .komp-auth-card label{font-size:13px;font-weight:550;line-height:1.5}
-.komp-auth-card input:not([type=hidden]):not([type=checkbox]):not([type=radio]){
+/* Keep the donor's visually hidden autocomplete username field at its
+   intended sr-only dimensions; styling it as a visible full-width input
+   can expand the password form beyond the viewport. */
+.komp-auth-card input:not(.sr-only):not([aria-hidden=true]):not([type=hidden]):not([type=checkbox]):not([type=radio]){
   min-height:48px;width:100%;border-radius:10px;padding:10px 12px;font-size:16px;
   color:var(--k-ink);background:var(--k-paper);
 }

@@ -1,0 +1,68 @@
+diff --git a/pnpm-lock.yaml b/pnpm-lock.yaml
+index caaa5e4..3626378 100644
+--- a/pnpm-lock.yaml
++++ b/pnpm-lock.yaml
+@@ -8,0 +9,2 @@ overrides:
++  cross-spawn@>=7.0.0 <7.1.1: 7.1.1
++  dompurify@>=3.0.0 <3.5.0: 3.5.0
+@@ -4903,0 +4906 @@ packages:
++    deprecated: 'Moved to @tanstack/angular-query (devtools in @tanstack/angular-query-devtools). Migration guide: https://tanstack.com/query/latest/docs/framework/angular/guides/migrating-from-experimental'
+@@ -6269,2 +6272,2 @@ packages:
+-  cross-spawn@7.0.6:
+-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
++  cross-spawn@7.1.1:
++    resolution: {integrity: sha512-5C1f5EJPk6MZcJQRmWrfv8T5Vo+9H/OIZTOJdrTAZlmQDeMdmZxMQD6IHJMkvmF253SajbDvJ8UHJy3xjj9tyA==}
+@@ -6464,2 +6467,2 @@ packages:
+-  dompurify@3.4.17:
+-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
++  dompurify@3.5.0:
++    resolution: {integrity: sha512-LYC0ZkE8P1V42JsRYTwMdme/2ET8SpOc5AA2eOFjP/IadvRd2fwiT4TVz5vkfy0XUx12aS2UaRkTnfVPNOv9vw==}
+@@ -7376,0 +7380 @@ packages:
++    deprecated: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+@@ -9394,0 +9399 @@ packages:
++    deprecated: Moved to @eloqnt/po-parser, which continues from 2.2.1 with the same API
+@@ -13071 +13076 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+@@ -16998 +17003 @@ snapshots:
+-  cross-spawn@7.0.6:
++  cross-spawn@7.1.1:
+@@ -17230 +17235 @@ snapshots:
+-  dompurify@3.4.17:
++  dompurify@3.5.0:
+@@ -17246 +17251 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+@@ -17360 +17365 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+@@ -17817 +17822 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+@@ -17854 +17859 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+@@ -17963 +17968 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+@@ -17975 +17980 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+@@ -18191 +18196 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+@@ -21150 +21155 @@ snapshots:
+-      dompurify: 3.4.17
++      dompurify: 3.5.0
+@@ -22141 +22146 @@ snapshots:
+-      cross-spawn: 7.0.6
++      cross-spawn: 7.1.1
+diff --git a/pnpm-workspace.yaml b/pnpm-workspace.yaml
+index 8779508..3ca3a01 100644
+--- a/pnpm-workspace.yaml
++++ b/pnpm-workspace.yaml
+@@ -16,0 +17,4 @@ overrides:
++  # GHSA-ghv9-86vm-4v8m / GHSA-m6qr-m48x-3xhh / GHSA-w3gc-668g-rf8f
++  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
++  # GHSA-hrxw-jjj6-2g2j; console-only graph finding, same-major repair
++  "dompurify@>=3.0.0 <3.5.0": "3.5.0"

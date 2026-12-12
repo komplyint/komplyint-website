@@ -1,0 +1,97 @@
+name: Komplyint ID-002D exact OVH preview installer
+on:
+  pull_request:
+    paths:
+      - 'deploy/ovh/activate-id002d-preview.sh'
+      - '.github/workflows/id002d-preview-installer.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: id002d-preview-installer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fetch exact already qualified artifact (never rebuild)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16576746535/zip" > "$RUNNER_TEMP/qualified.zip"
+          printf '%s  %s\n' '466dc95f11736830c7d418b7f21a11f61948e32903da033463fe806cb8b1ec54' "$RUNNER_TEMP/qualified.zip" | sha256sum -c -
+          bash -n deploy/ovh/activate-id002d-preview.sh
+          bash deploy/ovh/activate-id002d-preview.sh --verify "$RUNNER_TEMP/qualified.zip"
+          printf tampered > "$RUNNER_TEMP/tampered.zip"
+          if bash deploy/ovh/activate-id002d-preview.sh --verify "$RUNNER_TEMP/tampered.zip"; then exit 1; fi
+      - name: Rehearse exact OVH activation on disposable host
+        run: |
+          sudo bash deploy/ovh/activate-id002d-preview.sh --activate "$RUNNER_TEMP/qualified.zip"
+          sudo bash deploy/ovh/activate-id002d-preview.sh --status
+      - name: Inspect exact restricted deployment receipt
+        run: |
+          sudo cat /srv/komplyint/id002d-preview/evidence/host-result.txt
+          sudo cat /srv/komplyint/id002d-preview/evidence/runtime-digests.txt
+      - name: Verify actual browser login using disposable account
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/preview-browser"
+          cd "$RUNNER_TEMP/preview-browser"
+          npm init -y >/dev/null
+          # Same resolved Playwright as the exact successful ZITADEL CI lock.
+          npm install --save-exact playwright@1.62.1 --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
+          npx playwright install --with-deps chromium
+          export PREVIEW_PASSWORD="$(sudo sed -n 's/^PREVIEW_PASSWORD=//p' /srv/komplyint/id002d-preview/preview.env)"
+          test -n "$PREVIEW_PASSWORD"
+          printf '::add-mask::%s\n' "$PREVIEW_PASSWORD"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const origin='http://localhost:18107';
+          const browser=await chromium.launch({args:['--no-proxy-server','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1']});
+          try {
+            for(const correct of [false,true]) {
+              const ctx=await browser.newContext({locale:'en-US',viewport:{width:390,height:844},serviceWorkers:'block'});
+              try {
+                await ctx.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+                const page=await ctx.newPage();
+                await page.goto(origin+'/ui/v2/login/loginname');
+                const logo=page.getByTestId('komplyint-brand').getByRole('img',{name:'Komplyint'});
+                await logo.waitFor({state:'visible',timeout:30000});
+                await page.waitForFunction(()=>{const im=document.querySelector('[data-testid=komplyint-brand] img');return im&&im.complete&&im.naturalWidth>0;});
+                assert.equal(await page.getByTestId('register-button').count(),0);
+                assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+                await page.getByTestId('username-text-input').first().fill('zitadel-admin@zitadel.localhost');
+                await page.getByTestId('submit-button').first().click();
+                await page.getByTestId('password-text-input').first().fill(correct?process.env.PREVIEW_PASSWORD:'Incorrect-fixture-password!');
+                await page.getByTestId('submit-button').first().click();
+                if(correct)await page.waitForURL(/signedin/,{timeout:30000});
+                else {
+                  await page.getByTestId('error').waitFor({state:'visible',timeout:30000});
+                  assert.ok(!page.url().includes('signedin'));
+                }
+              }finally{await ctx.close();}
+            }
+            console.log('PASS: actual restricted preview browser, original logo, no registration, wrong password refused, correct synthetic password accepted');
+          }finally{await browser.close();}
+          JS
+          unset PREVIEW_PASSWORD
+      - name: Rollback and verify isolated project removed
+        if: always()
+        run: |
+          set -euo pipefail
+          if sudo test -f /srv/komplyint/id002d-preview/owner.marker; then
+            sudo bash deploy/ovh/activate-id002d-preview.sh --remove
+          fi
+          test -z "$(docker ps -aq --filter label=com.docker.compose.project=komp-login-id002d-preview)"
+          test -z "$(docker volume ls -q --filter label=com.docker.compose.project=komp-login-id002d-preview)"
+          test -z "$(docker network ls -q --filter label=com.docker.compose.project=komp-login-id002d-preview)"
+          sudo test ! -e /srv/komplyint/id002d-preview
+          echo 'PASS: rollback left no preview containers, volumes or networks'

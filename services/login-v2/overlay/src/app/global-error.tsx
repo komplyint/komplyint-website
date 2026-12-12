@@ -2,28 +2,28 @@
 
 import "@/styles/globals.scss";
 import { KomplyintBrand } from "@/components/komplyint-brand";
-
 import { Boundary } from "@/components/boundary";
 import { Button } from "@/components/button";
 import { ThemeWrapper } from "@/components/theme-wrapper";
-import { Translated } from "@/components/translated";
 
-export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+// global-error replaces the root layout, so nothing the layout provides is available here:
+// no NextIntlClientProvider (useTranslations and <Translated> would throw and hide the
+// original error behind the built-in Next.js error page) and no language. Keep it static.
+export default function GlobalError({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     // global-error must include html and body tags
-    <html className="komp-auth">
+    <html lang="en" className="komp-auth">
       <body className="komp-auth-canvas">
-        <div className="komp-auth-shell"><KomplyintBrand />
+        <div className="komp-auth-shell">
+          <KomplyintBrand />
         <ThemeWrapper branding={undefined}>
           <Boundary labels={["Login Error"]} color="red">
             <div className="space-y-4">
               <div className="text-sm text-red-500 dark:text-red-500">
-                <span className="font-bold">Error:</span> {error?.message}
+                Unable to complete sign-in. Please try again.
               </div>
               <div>
-                <Button data-i18n-key="error.tryagain" onClick={() => reset()}>
-                  <Translated i18nKey="tryagain" namespace="error" />
-                </Button>
+                <Button onClick={() => reset()}>Try Again</Button>
               </div>
             </div>
           </Boundary>
