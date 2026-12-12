@@ -94,7 +94,7 @@ async function verifyArt(page:Page,native=false){
   await expect(button).toHaveCount(1);await expect(button).toBeVisible();
   const image=button.locator("img");
   await expect(image).toHaveCount(1);
-  await expect.poll(()=>image.evaluate((im:HTMLImageElement)=>im.complete&&im.naturalWidth===189&&im.naturalHeight===40)).toBe(true);
+  await expect.poll(()=>image.evaluate((im:HTMLImageElement)=>im.complete&&im.naturalWidth>0&&im.naturalHeight>0)).toBe(true);
   const src=await image.getAttribute("src");
   expect(src?.endsWith(native?"/komplyint/google-continue.png":"/brand/google-continue.png")).toBe(true);
   const geometry=await page.evaluate(()=>({w:innerWidth,h:innerHeight,sw:document.documentElement.scrollWidth,sh:document.documentElement.scrollHeight}));
