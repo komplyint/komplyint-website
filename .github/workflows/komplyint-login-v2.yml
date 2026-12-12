@@ -129,6 +129,10 @@ jobs:
         run: bash services/login-v2/fixture/run-provider.sh upstream oidc
       - name: Verify actual customer organization signup, verification, recovery and unpaid account
         run: bash services/login-v2/fixture/run-provider.sh upstream customer
+      - name: Verify customer Google provider policy and fail-closed authorization contracts
+        run: node --test services/insights/tests/google-provider-gate.test.mjs
+      - name: Verify actual customer Google initiation and cancellation
+        run: bash services/login-v2/fixture/run-provider.sh upstream google
       - name: Package exact image and licensing evidence
         run: |
           set -euo pipefail
@@ -141,12 +145,12 @@ jobs:
           cp upstream/pnpm-lock.yaml login-release/pnpm-lock.yaml
           cp upstream/pnpm-workspace.yaml login-release/pnpm-workspace.yaml
           cp services/login-v2/dependency-evidence/security-lock-receipt.json login-release/
-          cp services/login-v2/fixture-evidence/api-image.txt services/login-v2/fixture-evidence/result.txt services/login-v2/fixture-evidence/oidc-result.txt services/login-v2/fixture-evidence/customer-result.txt services/login-v2/fixture-evidence/mail-image.txt login-release/
+          cp services/login-v2/fixture-evidence/api-image.txt services/login-v2/fixture-evidence/result.txt services/login-v2/fixture-evidence/oidc-result.txt services/login-v2/fixture-evidence/customer-result.txt services/login-v2/fixture-evidence/mail-image.txt services/login-v2/fixture-evidence/google-result.txt login-release/
           cp services/insights/package-lock.json login-release/insights-package-lock.json
           cmp services/login-v2/fixture-evidence/login-image-id.txt login-release/image-id.txt
           cp services/login-v2/overlay-receipt.json services/login-v2/runtime-base.txt login-release/
           docker save "komplyint-login-v2:$GITHUB_SHA" | gzip -1 > login-release/login-image.tar.gz
-          (cd login-release; sha256sum source-sha.txt upstream-sha.txt image-id.txt LICENSE-login.txt LICENSE-upstream.txt pnpm-lock.yaml pnpm-workspace.yaml security-lock-receipt.json api-image.txt result.txt oidc-result.txt customer-result.txt mail-image.txt insights-package-lock.json overlay-receipt.json runtime-base.txt login-image.tar.gz > SHA256SUMS)
+          (cd login-release; sha256sum source-sha.txt upstream-sha.txt image-id.txt LICENSE-login.txt LICENSE-upstream.txt pnpm-lock.yaml pnpm-workspace.yaml security-lock-receipt.json api-image.txt result.txt oidc-result.txt customer-result.txt mail-image.txt google-result.txt insights-package-lock.json overlay-receipt.json runtime-base.txt login-image.tar.gz > SHA256SUMS)
       - name: Stop isolated fixture
         if: always()
         run: docker rm -f komp-login-v2-ci 2>/dev/null || true
