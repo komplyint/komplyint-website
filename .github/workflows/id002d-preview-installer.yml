@@ -44,7 +44,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/preview-browser"
           cd "$RUNNER_TEMP/preview-browser"
           npm init -y >/dev/null
-          npm install --save-exact playwright@1.60.0 --ignore-scripts --no-audit --no-fund
+          # Same resolved Playwright as the exact successful ZITADEL CI lock.
+          npm install --save-exact playwright@1.62.1 --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
           npx playwright install --with-deps chromium
           export PREVIEW_PASSWORD="$(sudo sed -n 's/^PREVIEW_PASSWORD=//p' /srv/komplyint/id002d-preview/preview.env)"
           test -n "$PREVIEW_PASSWORD"
