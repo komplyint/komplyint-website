@@ -48,7 +48,7 @@ function notificationSink(email:string) {
       for await(const data of req){const b=Buffer.from(data);size+=b.length;if(size>65536)return reject(413);chunks.push(b);}
       const payload=JSON.parse(Buffer.concat(chunks).toString("utf8"));
       const code=payload?.args?.code;
-      if(payload?.contextInfo?.recipientEmailAddress!==email||typeof code!=="string"||!code||code.length>1024)return reject(400);
+      if(payload?.contextInfo?.recipientEmailAddress!==email||typeof code!=="string"||!/^[A-Za-z0-9._~+\/=\-]{1,256}$/.test(code))return reject(400);
       mask(code);
       current={code,serial:++serial};
       res.statusCode=200;res.end("Email!\n");
@@ -134,7 +134,7 @@ async function login(browser:Browser,org:string,email:string,password:string,all
     const p=await c.newPage();await start(p,org);
     await nameAndPassword(p,email,password);
     if(allow){await accountAccepted(c,p,email);await logout(c,p);}
-    else {await expect(p.getByTestId("error")).toBeVisible({timeout:30000});await noAccount(c);}
+    else {await expect(p.getByTestId("error").or(p.getByRole("alert")).first()).toBeVisible({timeout:30000});await noAccount(c);}
   }finally{await c.close();}
 }
 
@@ -273,6 +273,14 @@ test("actual customer signup, email ownership, password reset and separate unpai
     }finally{await recovery.close();}
     await login(browser,org,email,password,false);
     await login(browser,org,email,replacement,true);
+    // A real, verified account from the administrator organization cannot
+    // become a customer solely because it can authenticate at this issuer.
+    const outsider="outsider-"+randomUUID()+"@example.test",outsidePassword="Outside!9"+randomUUID();
+    mask(outsidePassword);
+    const outside=await request("/v2/users/human","POST",{username:outsider,organization:{orgId:adminOrg},profile:{givenName:"Other",familyName:"Organization"},email:{email:outsider,isVerified:true},password:{password:outsidePassword,changeRequired:false}});
+    expect(outside.userId).toBeTruthy();
+    await expect.poll(async()=>{try{await request("/v2/users/"+outside.userId);return true;}catch{return false;}},{timeout:30000}).toBe(true);
+    await login(browser,org,outsider,outsidePassword,false);
     expect(audit.filter(x=>x==="login_allowed").length).toBeGreaterThanOrEqual(3);
     expect(audit).toContain("local_logout");
     expect(audit).toContain("login_denied");
