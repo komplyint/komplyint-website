@@ -7,7 +7,15 @@ umask 077
 root="$(realpath "$1")"
 here="$(cd "$(dirname "$0")" && pwd)"
 mode="${2:-password}"
-[[ "$mode" == password || "$mode" == oidc || "$mode" == customer ]]
+[[ "$mode" == password || "$mode" == oidc || "$mode" == customer || "$mode" == google ]]
+candidate_sha="$GITHUB_SHA"
+if [[ -n "${KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA:-}" ]]; then
+  # Independently qualify Google initiation on the exact previously qualified
+  # and owner-accepted image, never retag it or imply it is a new build.
+  [[ "$mode" == google && "$KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA" == 2e87948cf18aaa64fad7b175412e6c1da3d72aaf ]]
+  candidate_sha="$KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA"
+  [[ "$(docker image inspect "komplyint-login-v2:$candidate_sha" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$candidate_sha" ]]
+fi
 export KOMP_FIXTURE_MODE="$mode"
 export KOMP_FIXTURE_REPO="$(realpath "$here/../../..")"
 [[ "$(git -C "$root" rev-parse HEAD)" == f880ef0fb5d9036863b7ff8215fbf01ee90db53f ]]
@@ -49,7 +57,7 @@ fi
 api=ghcr.io/zitadel/zitadel@sha256:03f2e7d52ca60eee277cc8938b2fe65c4d72c19fe86fa9bfc43710e92939d322
 docker pull "$api"
 docker image inspect "$api" >/dev/null
-docker image inspect "komplyint-login-v2:$GITHUB_SHA" >/dev/null
+docker image inspect "komplyint-login-v2:$candidate_sha" >/dev/null
 # Retain the official same-origin Traefik routes and separate fresh DB.
 # Disable self-registration only within this ephemeral administrator fixture.
 cat > "$tmp/komp.yml" <<YAML
@@ -66,7 +74,7 @@ services:
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWUSERNAMEPASSWORD: "true"
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_FORCEMFA: "false"
   zitadel-login:
-    image: komplyint-login-v2:$GITHUB_SHA
+    image: komplyint-login-v2:$candidate_sha
     pull_policy: never
     user: nextjs
     extra_hosts:
@@ -76,7 +84,7 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       OTEL_SDK_DISABLED: "true"
-      EMAIL_VERIFICATION: "$([[ "$mode" == customer ]] && echo true || echo false)"
+      EMAIL_VERIFICATION: "$([[ "$mode" == customer || "$mode" == google ]] && echo true || echo false)"
 YAML
 files=(-f "$root/deploy/compose/docker-compose.yml" -f "$root/deploy/compose/docker-compose.test.yml")
 if [[ "$mode" != password ]]; then
@@ -109,7 +117,7 @@ http:
         servers:
           - url: http://host.docker.internal:18106
 YAML
-  if [[ "$mode" == customer ]]; then
+  if [[ "$mode" == customer || "$mode" == google ]]; then
     # The same isolated TLS route now terminates the real customer RP,
     # never the administrative relying party. Admin host remains unmapped.
     sed -i 's/admin\.komplyint\.fi/account.komplyint.fi/g' "$tmp/traefik.yml"
@@ -152,7 +160,7 @@ bootstrap="${project}_zitadel-bootstrap"
 [[ "$(docker volume inspect "$bootstrap" --format '{{index .Labels "com.docker.compose.project"}}')" == "$project" ]]
 docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
   --mount "type=volume,source=$bootstrap,target=/zitadel/bootstrap" \
-  "komplyint-login-v2:$GITHUB_SHA" -ec 'test -s /zitadel/bootstrap/login-client.pat; chown 1001 /zitadel/bootstrap/login-client.pat; chmod 0400 /zitadel/bootstrap/login-client.pat'
+  "komplyint-login-v2:$candidate_sha" -ec 'test -s /zitadel/bootstrap/login-client.pat; chown 1001 /zitadel/bootstrap/login-client.pat; chmod 0400 /zitadel/bootstrap/login-client.pat'
 "${compose[@]}" up -d --wait --wait-timeout 240
 [[ "$("${compose[@]}" exec -T zitadel-login id -u)" == 1001 ]]
 "${compose[@]}" exec -T zitadel-login sh -ec 'test -r /zitadel/bootstrap/login-client.pat; test -s /app/apps/login/public/komplyint/logo.svg; test -s /app/apps/login/public/komplyint/google-continue.png'
@@ -186,7 +194,7 @@ echo 'PASS: actual backend readiness, malformed authentication request refusal, 
 # with the existing candidate's shell, no network and read-only fixture mount.
 export KOMP_FIXTURE_ADMIN_PAT="$(docker run --rm --network none --user 0:0 --entrypoint /bin/cat \
   --mount "type=volume,source=$bootstrap,target=/zitadel/bootstrap,readonly" \
-  "komplyint-login-v2:$GITHUB_SHA" /zitadel/bootstrap/admin.pat)"
+  "komplyint-login-v2:$candidate_sha" /zitadel/bootstrap/admin.pat)"
 [[ -n "$KOMP_FIXTURE_ADMIN_PAT" ]]
 printf '::add-mask::%s\n' "$KOMP_FIXTURE_ADMIN_PAT"
 cd "$root"
@@ -234,6 +242,8 @@ else
   node -e 'const d=require("node:dns").promises;Promise.all(["auth.komplyint.fi","admin.komplyint.fi","account.komplyint.fi"].map(async x=>{const a=await d.lookup(x,{all:true});if(!a.length||a.some(y=>y.address!=="127.0.0.1"))throw Error("Nonloopback fixture DNS")})).catch(e=>{console.error(e.message);process.exit(1)})'
   if [[ "$mode" == customer ]]; then
     spec=customer-oidc.spec.ts
+  elif [[ "$mode" == google ]]; then
+    spec=google-oidc.spec.ts
   else
     spec=insights-oidc.spec.ts
   fi
@@ -244,11 +254,13 @@ fi
 unset KOMP_FIXTURE_ADMIN_PAT
 mkdir -p "$here/../fixture-evidence"
 printf '%s\n' "$api" > "$here/../fixture-evidence/api-image.txt"
-docker image inspect "komplyint-login-v2:$GITHUB_SHA" --format '{{.Id}}' > "$here/../fixture-evidence/login-image-id.txt"
+docker image inspect "komplyint-login-v2:$candidate_sha" --format '{{.Id}}' > "$here/../fixture-evidence/login-image-id.txt"
 if [[ "$mode" == password ]]; then
   printf '%s\n' 'PASS: matched-provider health, readiness, malformed request, exact assets, administrator smoke and custom password/TOTP/branding browser tests' > "$here/../fixture-evidence/result.txt"
 elif [[ "$mode" == oidc ]]; then
   printf '%s\n' 'PASS: actual TLS Insights OIDC code/PKCE, owner MFA, password-only and outsider denial, replay and logout' > "$here/../fixture-evidence/oidc-result.txt"
-else
+elif [[ "$mode" == customer ]]; then
   printf '%s\n' 'PASS: real isolated customer registration, email verification, password recovery, account authorization, replay and logout; administrator registration remains denied' > "$here/../fixture-evidence/customer-result.txt"
+else
+  printf '%s\n' 'PASS: actual customer Google provider policy and redirect initiation, exact callback, cancellation and authorization separation; Google account completion NOT VERIFIED' > "$here/../fixture-evidence/google-result.txt"
 fi
