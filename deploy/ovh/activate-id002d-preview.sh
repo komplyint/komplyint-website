@@ -54,6 +54,15 @@ success=0
 cleanup(){
   local rc=$?; trap - EXIT
   if (( created && ! success )); then
+    # Preserve bounded, secret-free diagnostic evidence BEFORE removing the
+    # disposable project. Never dump env, auth-service logs, or token files.
+    echo '=== Isolated preview failure diagnostics ===' >&2
+    compose ps -a >&2 || true
+    local proxy_id
+    proxy_id="$(compose ps -aq proxy 2>/dev/null || true)"
+    if [[ -n "$proxy_id" && "$(d inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$proxy_id" 2>/dev/null)" == "$project" ]]; then
+      d inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{range .State.Health.Log}}{{println .ExitCode .Output}}{{end}}{{end}}' "$proxy_id" >&2 || true
+    fi
     if compose down --volumes --remove-orphans >/dev/null 2>&1; then rm -rf -- "$stage"; else echo 'Preview cleanup incomplete; use --remove after inspection' >&2; fi
   fi
   rm -rf -- "$work"
@@ -206,7 +215,9 @@ services:
       zitadel-login: {condition: service_healthy}
       zitadel-api: {condition: service_healthy}
     healthcheck:
-      test: [CMD, traefik, healthcheck, --ping]
+      # The healthcheck is a separate CLI invocation, so repeat the server's
+      # explicit ping entrypoint. Bare --ping probes the default :8080.
+      test: [CMD, traefik, healthcheck, --ping=true, --ping.entrypoint=web, '--entrypoints.web.address=:80']
       interval: 10s
       timeout: 10s
       retries: 8
@@ -261,6 +272,9 @@ bootstrap="${project}_zitadel-bootstrap"
 [[ "$(d volume inspect "$bootstrap" --format '{{index .Labels "com.docker.compose.project"}}')" == "$project" ]] || fail 'Bootstrap volume ownership'
 d run --rm --network none --user 0:0 --entrypoint /bin/sh --mount "type=volume,source=$bootstrap,target=/zitadel/bootstrap" "$tag" -ec 'test -s /zitadel/bootstrap/login-client.pat; chown 1001 /zitadel/bootstrap/login-client.pat; chmod 0400 /zitadel/bootstrap/login-client.pat'
 compose up -d --wait --wait-timeout 240
+# Both the configured CLI probe and actual restricted ingress must work.
+compose exec -T proxy traefik healthcheck --ping=true --ping.entrypoint=web --entrypoints.web.address=:80
+[[ "$(curl --noproxy '*' -fsS --max-time 10 "http://127.0.0.1:$port/ping")" == OK ]] || fail 'Proxy ping failed through restricted ingress'
 [[ "$(compose exec -T zitadel-login id -u)" == 1001 ]] || fail 'Login not running as nonroot'
 [[ "$(compose port proxy 80)" == "127.0.0.1:$port" ]] || fail 'Unexpected published port'
 [[ "$(d inspect --format '{{range $p,$b := .NetworkSettings.Ports}}{{range $b}}{{.HostIp}}:{{.HostPort}}{{end}}{{end}}' "$(compose ps -q proxy)")" == "127.0.0.1:$port" ]] || fail 'Unexpected ingress binding'
