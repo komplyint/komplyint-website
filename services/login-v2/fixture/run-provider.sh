@@ -7,7 +7,7 @@ umask 077
 root="$(realpath "$1")"
 here="$(cd "$(dirname "$0")" && pwd)"
 mode="${2:-password}"
-[[ "$mode" == password || "$mode" == oidc ]]
+[[ "$mode" == password || "$mode" == oidc || "$mode" == customer ]]
 export KOMP_FIXTURE_MODE="$mode"
 export KOMP_FIXTURE_REPO="$(realpath "$here/../../..")"
 [[ "$(git -C "$root" rev-parse HEAD)" == f880ef0fb5d9036863b7ff8215fbf01ee90db53f ]]
@@ -36,7 +36,7 @@ sed -e 's/^PROXY_HTTP_PUBLISHED_PORT=.*/PROXY_HTTP_PUBLISHED_PORT=127.0.0.1:8888
     -e "s|^ZITADEL_DATABASE_POSTGRES_DSN=.*|ZITADEL_DATABASE_POSTGRES_DSN=postgresql://postgres:$db@postgres:5432/zitadel?sslmode=disable|" \
     -e "s/^SMOKE_TEST_ADMIN_PASSWORD=.*/SMOKE_TEST_ADMIN_PASSWORD=$SMOKE_TEST_ADMIN_PASSWORD/" \
     .env.test > "$tmp/fixture.env"
-if [[ "$mode" == oidc ]]; then
+if [[ "$mode" != password ]]; then
   # The same public hostname strings are required by the unmodified Insights
   # code. In this disposable runner alone they resolve to loopback, with a
   # temporary private CA. Never send fixture credentials to the live issuer.
@@ -59,6 +59,8 @@ services:
     extra_hosts:
       - "auth.komplyint.fi:127.0.0.1"
       - "admin.komplyint.fi:127.0.0.1"
+      - "account.komplyint.fi:127.0.0.1"
+      - "host.docker.internal:host-gateway"
     environment:
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWREGISTER: "false"
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWUSERNAMEPASSWORD: "true"
@@ -70,11 +72,14 @@ services:
     extra_hosts:
       - "auth.komplyint.fi:127.0.0.1"
       - "admin.komplyint.fi:127.0.0.1"
+      - "account.komplyint.fi:127.0.0.1"
+      - "host.docker.internal:host-gateway"
     environment:
       OTEL_SDK_DISABLED: "true"
+      EMAIL_VERIFICATION: "$([[ "$mode" == customer ]] && echo true || echo false)"
 YAML
 files=(-f "$root/deploy/compose/docker-compose.yml" -f "$root/deploy/compose/docker-compose.test.yml")
-if [[ "$mode" == oidc ]]; then
+if [[ "$mode" != password ]]; then
   [[ "$(git hash-object docker-compose.mode-local-tls.yml)" == 32c51dfd38e2f3b0116b95dbb2570f2cf15d58ef ]]
   [[ "$(git hash-object traefik-local-tls.yml)" == 2dfb690af70e507c8ed1703d664dc177c5b0539c ]]
   files+=(-f "$root/deploy/compose/docker-compose.mode-local-tls.yml")
@@ -84,7 +89,7 @@ if [[ "$mode" == oidc ]]; then
     -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$tmp/ca.key" -out "$tmp/ca.crt" >/dev/null 2>&1
   openssl req -new -newkey rsa:2048 -nodes -subj '/CN=auth.komplyint.fi' \
     -keyout "$tmp/certs/local.key" -out "$tmp/tls.csr" >/dev/null 2>&1
-  printf '%s\n' 'subjectAltName=DNS:auth.komplyint.fi,DNS:admin.komplyint.fi' 'extendedKeyUsage=serverAuth' 'basicConstraints=critical,CA:FALSE' > "$tmp/tls.ext"
+  printf '%s\n' 'subjectAltName=DNS:auth.komplyint.fi,DNS:admin.komplyint.fi,DNS:account.komplyint.fi' 'extendedKeyUsage=serverAuth' 'basicConstraints=critical,CA:FALSE' > "$tmp/tls.ext"
   openssl x509 -req -in "$tmp/tls.csr" -CA "$tmp/ca.crt" -CAkey "$tmp/ca.key" \
     -CAcreateserial -days 1 -extfile "$tmp/tls.ext" -out "$tmp/certs/local.crt" >/dev/null 2>&1
   rm -f "$tmp/ca.key"
@@ -104,6 +109,11 @@ http:
         servers:
           - url: http://host.docker.internal:18106
 YAML
+  if [[ "$mode" == customer ]]; then
+    # The same isolated TLS route now terminates the real customer RP,
+    # never the administrative relying party. Admin host remains unmapped.
+    sed -i 's/admin\.komplyint\.fi/account.komplyint.fi/g' "$tmp/traefik.yml"
+  fi
   cat >> "$tmp/komp.yml" <<YAML
   proxy:
     ports: !override
@@ -151,7 +161,7 @@ docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
 # invalid auth request and exact original assets through the running backend.
 base=http://localhost:8888/ui/v2/login
 curlopts=(--noproxy '*' --silent --show-error --max-time 30)
-if [[ "$mode" == oidc ]]; then
+if [[ "$mode" != password ]]; then
   base=https://auth.komplyint.fi/ui/v2/login
   curlopts+=(--resolve auth.komplyint.fi:443:127.0.0.1 --cacert "$tmp/ca.crt")
 fi
@@ -213,18 +223,23 @@ else
   certutil -A -d "sql:$HOME/.pki/nssdb" -n "komplyint-ci-$GITHUB_RUN_ID" -t 'C,,' -i "$tmp/ca.crt"
   touch "$tmp/nss.imported"
   cp /etc/hosts "$tmp/hosts.original"
-  printf '%s\n' '127.0.0.1 auth.komplyint.fi admin.komplyint.fi' | sudo tee -a /etc/hosts >/dev/null
+  printf '%s\n' '127.0.0.1 auth.komplyint.fi admin.komplyint.fi account.komplyint.fi' | sudo tee -a /etc/hosts >/dev/null
   export NODE_EXTRA_CA_CERTS="$tmp/ca.crt"
   unset NODE_TLS_REJECT_UNAUTHORIZED HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy
-  export NO_PROXY='localhost,127.0.0.1,auth.komplyint.fi,admin.komplyint.fi'
+  export NO_PROXY='localhost,127.0.0.1,auth.komplyint.fi,admin.komplyint.fi,account.komplyint.fi'
   # Traefik connects to the host-gateway address. Bind Insights only to
   # that private Docker bridge address, not the public runner interface.
   export KOMP_FIXTURE_GATEWAY="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')"
   [[ "$KOMP_FIXTURE_GATEWAY" =~ ^172\. ]]
-  node -e 'const d=require("node:dns").promises;Promise.all(["auth.komplyint.fi","admin.komplyint.fi"].map(async x=>{const a=await d.lookup(x,{all:true});if(!a.length||a.some(y=>y.address!=="127.0.0.1"))throw Error("Nonloopback fixture DNS")})).catch(e=>{console.error(e.message);process.exit(1)})'
-  cp "$here/insights-oidc.spec.ts" "$root/apps/login/acceptance/tests/insights-oidc.spec.ts"
+  node -e 'const d=require("node:dns").promises;Promise.all(["auth.komplyint.fi","admin.komplyint.fi","account.komplyint.fi"].map(async x=>{const a=await d.lookup(x,{all:true});if(!a.length||a.some(y=>y.address!=="127.0.0.1"))throw Error("Nonloopback fixture DNS")})).catch(e=>{console.error(e.message);process.exit(1)})'
+  if [[ "$mode" == customer ]]; then
+    spec=customer-oidc.spec.ts
+  else
+    spec=insights-oidc.spec.ts
+  fi
+  cp "$here/$spec" "$root/apps/login/acceptance/tests/$spec"
   export LOGIN_BASE_URL=https://auth.komplyint.fi/ui/v2/login/
-  pnpm --filter @zitadel/login exec playwright test insights-oidc.spec.ts --config acceptance/komplyint.playwright.config.ts
+  pnpm --filter @zitadel/login exec playwright test "$spec" --config acceptance/komplyint.playwright.config.ts
 fi
 unset KOMP_FIXTURE_ADMIN_PAT
 mkdir -p "$here/../fixture-evidence"
@@ -232,6 +247,8 @@ printf '%s\n' "$api" > "$here/../fixture-evidence/api-image.txt"
 docker image inspect "komplyint-login-v2:$GITHUB_SHA" --format '{{.Id}}' > "$here/../fixture-evidence/login-image-id.txt"
 if [[ "$mode" == password ]]; then
   printf '%s\n' 'PASS: matched-provider health, readiness, malformed request, exact assets, administrator smoke and custom password/TOTP/branding browser tests' > "$here/../fixture-evidence/result.txt"
-else
+elif [[ "$mode" == oidc ]]; then
   printf '%s\n' 'PASS: actual TLS Insights OIDC code/PKCE, owner MFA, password-only and outsider denial, replay and logout' > "$here/../fixture-evidence/oidc-result.txt"
+else
+  printf '%s\n' 'PASS: real isolated customer registration, email verification, password recovery, account authorization, replay and logout; administrator registration remains denied' > "$here/../fixture-evidence/customer-result.txt"
 fi
