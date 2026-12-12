@@ -5,7 +5,8 @@
 import {expect, test, type Browser, type BrowserContext, type Page} from "@playwright/test";
 import {randomUUID} from "node:crypto";
 import {lookup} from "node:dns/promises";
-import {createServer, type Server} from "node:http";
+import type {Server} from "node:http";
+import {fixtureMailbox,type FixtureMail} from "./customer-smtp-fixture";
 import {pathToFileURL} from "node:url";
 import {resolve} from "node:path";
 
@@ -34,31 +35,6 @@ async function listen(s:Server,port:number) {
 }
 async function stop(s:Server) {
   await new Promise<void>((ok,fail)=>s.close(e=>e?fail(e):ok()));
-}
-type Mail={code:string;serial:number};
-function notificationSink(email:string) {
-  // Protocol adapted from the upstream acceptance sink. Store only a code
-  // for this random .test recipient, never log notification bodies.
-  let current:Mail|undefined,serial=0;
-  const server=createServer({requestTimeout:10000,headersTimeout:5000},async(req,res)=>{
-    const reject=(status:number)=>{res.statusCode=status;res.end();};
-    if(req.method!=="POST"||req.url!=="/email")return reject(404);
-    try {
-      const chunks:Buffer[]=[];let size=0;
-      for await(const data of req){const b=Buffer.from(data);size+=b.length;if(size>65536)return reject(413);chunks.push(b);}
-      const payload=JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      const code=payload?.args?.code;
-      if(payload?.contextInfo?.recipientEmailAddress!==email||typeof code!=="string"||!/^[A-Za-z0-9._~+\/=\-]{1,256}$/.test(code))return reject(400);
-      mask(code);
-      current={code,serial:++serial};
-      res.statusCode=200;res.end("Email!\n");
-    }catch{return reject(400);}
-  });
-  return {server,async next(after=0){
-    await expect.poll(()=>current?.serial??0,{timeout:60000,intervals:[500,1000,2000]}).toBeGreaterThan(after);
-    if(!current)throw Error("No fixture mail");
-    return current;
-  }};
 }
 async function context(browser:Browser,viewport={width:390,height:844},colorScheme:"dark"|"light"="dark") {
   const c=await browser.newContext({locale:"en-US",viewport,colorScheme,serviceWorkers:"block",ignoreHTTPSErrors:false});
@@ -146,8 +122,7 @@ test("actual customer signup, email ownership, password reset and separate unpai
   }
   const email="fixture-"+randomUUID()+"@example.test",password="Komp!9"+randomUUID(),replacement="New!9"+randomUUID();
   mask(password);mask(replacement);
-  const sink=notificationSink(email);
-  await listen(sink.server,18108);
+  const sink=fixtureMailbox(email);
   let app:Server|undefined,browser:Browser|undefined;
   try {
     const defaults=await request("/v2/organizations/_search","POST",{queries:[{defaultQuery:{}}]});
@@ -168,7 +143,12 @@ test("actual customer signup, email ownership, password reset and separate unpai
     },org);
     await expect.poll(async()=>{try{return (await request("/management/v1/policies/login","GET",undefined,org)).policy?.allowRegister;}catch{return false;}},{timeout:30000}).toBe(true);
     expect((await request("/management/v1/policies/login","GET",undefined,adminOrg)).policy?.allowRegister||false).toBe(false);
-    const provider=await request("/admin/v1/email/http","POST",{endpoint:"http://host.docker.internal:18108/email",description:"CI only notification sink"});
+    // Real SMTP transport on the isolated test network, with the HTTP
+    // client's security denylist left unchanged.
+    const provider=await request("/admin/v1/email/smtp","POST",{
+      senderAddress:"fixture@auth.komplyint.fi",senderName:"Komplyint fixture",
+      tls:false,host:"mailpit:1025",none:{},description:"Disposable CI SMTP mail catcher"
+    });
     expect(provider.id).toBeTruthy();
     await request("/admin/v1/email/"+provider.id+"/_activate","POST",{});
     const createApp=async(name:string,origin:string,owner:string)=>{
@@ -219,7 +199,7 @@ test("actual customer signup, email ownership, password reset and separate unpai
       }
     }
     const registration=await context(browser);
-    let verification:Mail;
+    let verification:FixtureMail;
     try{
       const page=await registration.newPage();
       await start(page,org,true);
@@ -236,7 +216,7 @@ test("actual customer signup, email ownership, password reset and separate unpai
       await expect(code).toBeVisible({timeout:60000});
       await branded(page);
       await noAccount(registration);
-      verification=await sink.next();
+      verification=await sink.next("Verify email");
       await code.fill("invalid-fixture-code");
       await page.getByTestId("submit-button").click();
       await expect(page.getByTestId("error")).toBeVisible();
@@ -260,7 +240,7 @@ test("actual customer signup, email ownership, password reset and separate unpai
       await nameAndPassword(page,email);
       await page.getByTestId("reset-button").click();
       await expect(page.getByTestId("password-set-text-input")).toBeVisible({timeout:60000});
-      const reset=await sink.next(verification!.serial);
+      const reset=await sink.next("Reset password",verification!.id);
       await page.getByTestId("code-text-input").fill(reset.code);
       await page.getByTestId("password-set-text-input").fill(replacement);
       await page.getByTestId("password-set-confirm-text-input").fill(replacement);
@@ -287,6 +267,5 @@ test("actual customer signup, email ownership, password reset and separate unpai
   }finally{
     if(browser)await browser.close();
     if(app)await stop(app);
-    await stop(sink.server);
   }
 });
