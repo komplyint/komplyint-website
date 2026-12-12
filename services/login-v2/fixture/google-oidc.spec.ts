@@ -37,7 +37,25 @@ async function noAccount(c:BrowserContext){
 }
 async function context(browser:Browser,viewport={width:390,height:844},colorScheme:"dark"|"light"="dark"){
   const c=await browser.newContext({locale:"en-US",viewport,colorScheme,serviceWorkers:"block",ignoreHTTPSErrors:false});
-  let captured:URL|undefined,blocked=0;
+  let captured:URL|undefined,blocked=0,localResponses=0;
+  const observe=(value:string|undefined,base:string)=>{
+    if(!value)return;
+    try{
+      // Next server actions may return x-action-redirect with ;push/;replace.
+      const u=new URL(value.replace(/;(?:push|replace)$/,""),base);
+      if(u.origin===googleOrigin)captured=u;
+    }catch{}
+  };
+  c.on("response",response=>{
+    const u=new URL(response.url());
+    if(u.origin!==issuer&&u.origin!==account)return;
+    localResponses++;
+    const headers=response.headers();
+    observe(headers.location,u.origin);
+    observe(headers["x-action-redirect"],u.origin);
+    // Only statuses and a fixed route category; never full auth URLs.
+    if(response.request().isNavigationRequest())console.log("Google fixture local navigation "+(u.origin===issuer?"issuer":"account")+" status "+response.status());
+  });
   await c.route("**/*",route=>{
     const u=new URL(route.request().url());
     if(u.origin===issuer||u.origin===account)return route.continue();
@@ -48,7 +66,10 @@ async function context(browser:Browser,viewport={width:390,height:844},colorSche
     return route.abort();
   });
   return {c,async googleAuthorization(clientId:string){
-    await expect.poll(()=>!!captured,{timeout:60000}).toBe(true);
+    // Chromium DNS independently refuses every external host. A browser route
+    // handler may not be invoked for redirects after the first request, so use
+    // the local response Location as the primary evidence when available.
+    await expect.poll(()=>!!captured,{timeout:60000,message:"No Google destination from local redirect; inspect sanitized navigation status"}).toBe(true);
     if(!captured)throw Error("Google redirect missing");
     // Assert only individual safe properties. Do not print authorization URLs,
     // state, challenge or token values.
@@ -63,7 +84,8 @@ async function context(browser:Browser,viewport={width:390,height:844},colorSche
     expect(!!captured.searchParams.get("state")).toBe(true);
     const scopes=captured.searchParams.get("scope")?.split(" ")||[];
     expect(scopes).toContain("openid");expect(scopes).toContain("email");expect(scopes).toContain("profile");
-    expect(blocked).toBe(1);
+    expect(localResponses).toBeGreaterThan(0);
+    expect(blocked).toBeLessThanOrEqual(1);
   }};
 }
 async function entry(page:Page,signup:boolean){
@@ -87,7 +109,7 @@ async function start(page:Page,org:string,domain:string,googleId:string,signup:b
   expect(scopes).toContain("urn:zitadel:iam:org:id:"+org);
   expect(scopes).toContain("urn:zitadel:iam:org:domain:primary:"+domain);
   expect(scopes.includes("urn:zitadel:iam:org:idp:id:"+googleId)).toBe(direct);
-  return u.searchParams.get("state")!;
+  return {state:u.searchParams.get("state")!,authorize:u.href};
 }
 async function verifyArt(page:Page,native=false){
   const button=page.getByRole("button",{name:"Continue with Google",exact:true});
@@ -180,7 +202,7 @@ test("actual customer Google provider policy, one branded action, exact PKCE red
       const fixture=await context(browser,direct?{width:390,height:844}:{width:1440,height:900},signup?"light":"dark");
       try{
         const p=await fixture.c.newPage();await entry(p,signup);await verifyArt(p);
-        const state=await start(p,org,domain,googleId,signup,direct);
+        const {state}=await start(p,org,domain,googleId,signup,direct);
         if(!direct){
           const logo=p.getByTestId("komplyint-brand").getByRole("img",{name:"Komplyint"});
           await expect(logo).toBeVisible({timeout:60000});
