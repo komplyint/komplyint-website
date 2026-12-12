@@ -36,6 +36,15 @@ for(const name of readdirSync(locales).filter(n=>n.endsWith('.json')).sort()){
   let dirty=false
   if(typeof j.common?.title==='string'&&/zitadel/i.test(j.common.title)){j.common.title='Komplyint ID';dirty=true}
   if(typeof j.register?.description==='string'&&/zitadel/i.test(j.register.description)){j.register.description=j.register.description.replace(/zitadel/gi,'Komplyint');dirty=true}
+  // Clarify the owner-reported English "Loginname" without changing any
+  // identifier validation. When phone and email are both allowed, keep all
+  // supported methods visible. The customer policy disables phone login.
+  if(name==='en.json'){
+    if(j.loginname?.labels?.loginname!=='Loginname'||j.loginname.labels.usernameOrEmail!=='Username or email')throw Error('English login label preimage mismatch')
+    j.loginname.labels.loginname='Email, username or phone number'
+    j.loginname.labels.usernameOrEmail='Email or username'
+    dirty=true
+  }
   if(dirty)install(p,Buffer.from(JSON.stringify(j,null,2)+'\n'))
 }
 install('apps/login/public/komplyint/LICENSE-login.txt',license)
