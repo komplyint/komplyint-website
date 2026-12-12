@@ -7,7 +7,13 @@ umask 077
 root="$(realpath "$1")"
 here="$(cd "$(dirname "$0")" && pwd)"
 mode="${2:-password}"
-[[ "$mode" == password || "$mode" == oidc || "$mode" == customer ]]
+[[ "$mode" == password || "$mode" == oidc || "$mode" == customer || "$mode" == google ]]
+candidate_sha="$GITHUB_SHA"
+if [[ -n "${KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA:-}" ]]; then
+  [[ ( "$mode" == customer || "$mode" == google ) && "$KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA" == 2e87948cf18aaa64fad7b175412e6c1da3d72aaf ]]
+  candidate_sha="$KOMP_FIXTURE_EXACT_GOOGLE_IMAGE_SHA"
+  [[ "$(docker image inspect "komplyint-login-v2:$candidate_sha" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" == "$candidate_sha" ]]
+fi
 export KOMP_FIXTURE_MODE="$mode"
 export KOMP_FIXTURE_REPO="$(realpath "$here/../../..")"
 [[ "$(git -C "$root" rev-parse HEAD)" == f880ef0fb5d9036863b7ff8215fbf01ee90db53f ]]
@@ -49,7 +55,7 @@ fi
 api=ghcr.io/zitadel/zitadel@sha256:03f2e7d52ca60eee277cc8938b2fe65c4d72c19fe86fa9bfc43710e92939d322
 docker pull "$api"
 docker image inspect "$api" >/dev/null
-docker image inspect "komplyint-login-v2:$GITHUB_SHA" >/dev/null
+docker image inspect "komplyint-login-v2:$candidate_sha" >/dev/null
 # Retain the official same-origin Traefik routes and separate fresh DB.
 # Disable self-registration only within this ephemeral administrator fixture.
 cat > "$tmp/komp.yml" <<YAML
@@ -66,7 +72,7 @@ services:
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_ALLOWUSERNAMEPASSWORD: "true"
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_FORCEMFA: "false"
   zitadel-login:
-    image: komplyint-login-v2:$GITHUB_SHA
+    image: komplyint-login-v2:$candidate_sha
     pull_policy: never
     user: nextjs
     extra_hosts:
@@ -76,16 +82,15 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       OTEL_SDK_DISABLED: "true"
-      EMAIL_VERIFICATION: "$([[ "$mode" == customer ]] && echo true || echo false)"
+      EMAIL_VERIFICATION: "$([[ "$mode" == customer || "$mode" == google ]] && echo true || echo false)"
 YAML
 files=(-f "$root/deploy/compose/docker-compose.yml" -f "$root/deploy/compose/docker-compose.test.yml")
 if [[ "$mode" == customer ]]; then
   # The exact v4.22.0 provider rejects private HTTP notification targets.
   # Keep the denylist intact. Mailpit is CI-only, no relay or public SMTP.
-  [[ -z "$(ss -H -ltn 'sport = :18108')" ]]
-  docker pull axllent/mailpit:v1.34.1
-  mail_image="$(docker image inspect axllent/mailpit:v1.34.1 --format '{{index .RepoDigests 0}}')"
-  [[ "$mail_image" =~ ^(docker.io/)?axllent/mailpit@sha256:[0-9a-f]{64}$ ]]
+  # Digest observed in the previous actual CI, never resolve the tag again.
+  mail_image=docker.io/axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+  docker pull "$mail_image"
   cat > "$tmp/mail.yml" <<YAML
 services:
   zitadel-api:
@@ -97,7 +102,6 @@ services:
       MP_DISABLE_VERSION_CHECK: "true"
       MP_MAX_MESSAGES: "20"
     networks: [customer-mail]
-    ports: ['127.0.0.1:18108:8025']
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 128m
@@ -137,7 +141,7 @@ http:
         servers:
           - url: http://host.docker.internal:18106
 YAML
-  if [[ "$mode" == customer ]]; then
+  if [[ "$mode" == customer || "$mode" == google ]]; then
     # The same isolated TLS route now terminates the real customer RP,
     # never the administrative relying party. Admin host remains unmapped.
     sed -i 's/admin\.komplyint\.fi/account.komplyint.fi/g' "$tmp/traefik.yml"
@@ -180,19 +184,22 @@ bootstrap="${project}_zitadel-bootstrap"
 [[ "$(docker volume inspect "$bootstrap" --format '{{index .Labels "com.docker.compose.project"}}')" == "$project" ]]
 docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
   --mount "type=volume,source=$bootstrap,target=/zitadel/bootstrap" \
-  "komplyint-login-v2:$GITHUB_SHA" -ec 'test -s /zitadel/bootstrap/login-client.pat; chown 1001 /zitadel/bootstrap/login-client.pat; chmod 0400 /zitadel/bootstrap/login-client.pat'
+  "komplyint-login-v2:$candidate_sha" -ec 'test -s /zitadel/bootstrap/login-client.pat; chown 1001 /zitadel/bootstrap/login-client.pat; chmod 0400 /zitadel/bootstrap/login-client.pat'
 "${compose[@]}" up -d --wait --wait-timeout 240
 if [[ "$mode" == customer ]]; then
-  [[ "$(docker network inspect "${project}_customer-mail" --format '{{.Internal}}')" == true ]]
-  [[ "$("${compose[@]}" port mailpit 8025)" == 127.0.0.1:18108 ]]
+  # No published ports at all: inspect and read the API inside the actual
+  # disposable mail container instead of relying on Docker's internal-network
+  # port-publishing behavior.
   mail_container="$("${compose[@]}" ps -q mailpit)"
-  [[ "$(docker inspect --format '{{range $p,$b := .NetworkSettings.Ports}}{{if $b}}{{$p}}{{end}}{{end}}' "$mail_container")" == 8025/tcp ]]
-  for i in $(seq 1 30); do
-    if curl --noproxy '*' -fsS --max-time 2 -o /dev/null http://127.0.0.1:18108/api/v1/messages; then break; fi
-    sleep 1
-  done
-  curl --noproxy '*' -fsS --max-time 5 -o /dev/null http://127.0.0.1:18108/api/v1/messages
-  echo 'PASS: disposable internal SMTP catcher, loopback-only read API'
+  [[ "$mail_container" =~ ^[0-9a-f]{64}$ ]] || { echo 'Missing fixture mailbox container ID' >&2; exit 1; }
+  [[ "$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project"}}' "$mail_container")" == "$project" ]] || { echo 'Mailbox project mismatch' >&2; exit 1; }
+  [[ "$(docker network inspect "${project}_customer-mail" --format '{{.Internal}}')" == true ]] || { echo 'Mailbox network is not internal' >&2; exit 1; }
+  [[ "$(docker inspect --format '{{len .NetworkSettings.Networks}}' "$mail_container")" == 1 ]] || { echo 'Mailbox has additional network' >&2; exit 1; }
+  [[ "$(docker inspect --format '{{range $p,$b := .NetworkSettings.Ports}}{{if $b}}{{$p}}{{end}}{{end}}' "$mail_container")" == "" ]] || { echo 'Mailbox has a published port' >&2; exit 1; }
+  [[ "$(docker inspect --format '{{.State.Health.Status}}' "$mail_container")" == healthy ]] || { echo 'Mailbox unhealthy' >&2; exit 1; }
+  docker exec "$mail_container" /bin/busybox wget -qO /dev/null http://127.0.0.1:8025/api/v1/messages
+  export KOMP_FIXTURE_MAIL_CONTAINER="$mail_container"
+  echo 'PASS: disposable internal SMTP catcher; no published ports; in-container REST probe'
 fi
 [[ "$("${compose[@]}" exec -T zitadel-login id -u)" == 1001 ]]
 "${compose[@]}" exec -T zitadel-login sh -ec 'test -r /zitadel/bootstrap/login-client.pat; test -s /app/apps/login/public/komplyint/logo.svg; test -s /app/apps/login/public/komplyint/google-continue.png'
@@ -226,7 +233,7 @@ echo 'PASS: actual backend readiness, malformed authentication request refusal, 
 # with the existing candidate's shell, no network and read-only fixture mount.
 export KOMP_FIXTURE_ADMIN_PAT="$(docker run --rm --network none --user 0:0 --entrypoint /bin/cat \
   --mount "type=volume,source=$bootstrap,target=/zitadel/bootstrap,readonly" \
-  "komplyint-login-v2:$GITHUB_SHA" /zitadel/bootstrap/admin.pat)"
+  "komplyint-login-v2:$candidate_sha" /zitadel/bootstrap/admin.pat)"
 [[ -n "$KOMP_FIXTURE_ADMIN_PAT" ]]
 printf '::add-mask::%s\n' "$KOMP_FIXTURE_ADMIN_PAT"
 cd "$root"
@@ -275,6 +282,8 @@ else
   if [[ "$mode" == customer ]]; then
     spec=customer-oidc.spec.ts
     cp "$here/customer-smtp-fixture.ts" "$root/apps/login/acceptance/tests/customer-smtp-fixture.ts"
+  elif [[ "$mode" == google ]]; then
+    spec=google-oidc.spec.ts
   else
     spec=insights-oidc.spec.ts
   fi
@@ -285,12 +294,14 @@ fi
 unset KOMP_FIXTURE_ADMIN_PAT
 mkdir -p "$here/../fixture-evidence"
 printf '%s\n' "$api" > "$here/../fixture-evidence/api-image.txt"
-docker image inspect "komplyint-login-v2:$GITHUB_SHA" --format '{{.Id}}' > "$here/../fixture-evidence/login-image-id.txt"
+docker image inspect "komplyint-login-v2:$candidate_sha" --format '{{.Id}}' > "$here/../fixture-evidence/login-image-id.txt"
 if [[ "$mode" == password ]]; then
   printf '%s\n' 'PASS: matched-provider health, readiness, malformed request, exact assets, administrator smoke and custom password/TOTP/branding browser tests' > "$here/../fixture-evidence/result.txt"
 elif [[ "$mode" == oidc ]]; then
   printf '%s\n' 'PASS: actual TLS Insights OIDC code/PKCE, owner MFA, password-only and outsider denial, replay and logout' > "$here/../fixture-evidence/oidc-result.txt"
-else
+elif [[ "$mode" == customer ]]; then
   printf '%s\n' "$mail_image" > "$here/../fixture-evidence/mail-image.txt"
   printf '%s\n' 'PASS: real isolated customer registration, email verification, password recovery, account authorization, replay and logout; administrator registration remains denied' > "$here/../fixture-evidence/customer-result.txt"
+else
+  printf '%s\n' 'PASS: actual customer Google provider policy and redirect initiation, exact callback, cancellation and authorization separation; Google account completion NOT VERIFIED' > "$here/../fixture-evidence/google-result.txt"
 fi
