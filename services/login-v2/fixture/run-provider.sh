@@ -79,6 +79,34 @@ services:
       EMAIL_VERIFICATION: "$([[ "$mode" == customer ]] && echo true || echo false)"
 YAML
 files=(-f "$root/deploy/compose/docker-compose.yml" -f "$root/deploy/compose/docker-compose.test.yml")
+if [[ "$mode" == customer ]]; then
+  # The exact v4.22.0 provider rejects private HTTP notification targets.
+  # Keep the denylist intact. Mailpit is CI-only, no relay or public SMTP.
+  [[ -z "$(ss -H -ltn 'sport = :18108')" ]]
+  docker pull axllent/mailpit:v1.34.1
+  mail_image="$(docker image inspect axllent/mailpit:v1.34.1 --format '{{index .RepoDigests 0}}')"
+  [[ "$mail_image" =~ ^(docker.io/)?axllent/mailpit@sha256:[0-9a-f]{64}$ ]]
+  cat > "$tmp/mail.yml" <<YAML
+services:
+  zitadel-api:
+    networks: [zitadel, customer-mail]
+  mailpit:
+    image: $mail_image
+    pull_policy: never
+    environment:
+      MP_DISABLE_VERSION_CHECK: "true"
+      MP_MAX_MESSAGES: "20"
+    networks: [customer-mail]
+    ports: ['127.0.0.1:18108:8025']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+networks:
+  customer-mail:
+    internal: true
+YAML
+  files+=(-f "$tmp/mail.yml")
+fi
 if [[ "$mode" != password ]]; then
   [[ "$(git hash-object docker-compose.mode-local-tls.yml)" == 32c51dfd38e2f3b0116b95dbb2570f2cf15d58ef ]]
   [[ "$(git hash-object traefik-local-tls.yml)" == 2dfb690af70e507c8ed1703d664dc177c5b0539c ]]
@@ -154,6 +182,18 @@ docker run --rm --network none --user 0:0 --entrypoint /bin/sh \
   --mount "type=volume,source=$bootstrap,target=/zitadel/bootstrap" \
   "komplyint-login-v2:$GITHUB_SHA" -ec 'test -s /zitadel/bootstrap/login-client.pat; chown 1001 /zitadel/bootstrap/login-client.pat; chmod 0400 /zitadel/bootstrap/login-client.pat'
 "${compose[@]}" up -d --wait --wait-timeout 240
+if [[ "$mode" == customer ]]; then
+  [[ "$(docker network inspect "${project}_customer-mail" --format '{{.Internal}}')" == true ]]
+  [[ "$("${compose[@]}" port mailpit 8025)" == 127.0.0.1:18108 ]]
+  mail_container="$("${compose[@]}" ps -q mailpit)"
+  [[ "$(docker inspect --format '{{range $p,$b := .NetworkSettings.Ports}}{{if $b}}{{$p}}{{end}}{{end}}' "$mail_container")" == 8025/tcp ]]
+  for i in $(seq 1 30); do
+    if curl --noproxy '*' -fsS --max-time 2 -o /dev/null http://127.0.0.1:18108/api/v1/messages; then break; fi
+    sleep 1
+  done
+  curl --noproxy '*' -fsS --max-time 5 -o /dev/null http://127.0.0.1:18108/api/v1/messages
+  echo 'PASS: disposable internal SMTP catcher, loopback-only read API'
+fi
 [[ "$("${compose[@]}" exec -T zitadel-login id -u)" == 1001 ]]
 "${compose[@]}" exec -T zitadel-login sh -ec 'test -r /zitadel/bootstrap/login-client.pat; test -s /app/apps/login/public/komplyint/logo.svg; test -s /app/apps/login/public/komplyint/google-continue.png'
 
@@ -234,6 +274,7 @@ else
   node -e 'const d=require("node:dns").promises;Promise.all(["auth.komplyint.fi","admin.komplyint.fi","account.komplyint.fi"].map(async x=>{const a=await d.lookup(x,{all:true});if(!a.length||a.some(y=>y.address!=="127.0.0.1"))throw Error("Nonloopback fixture DNS")})).catch(e=>{console.error(e.message);process.exit(1)})'
   if [[ "$mode" == customer ]]; then
     spec=customer-oidc.spec.ts
+    cp "$here/customer-smtp-fixture.ts" "$root/apps/login/acceptance/tests/customer-smtp-fixture.ts"
   else
     spec=insights-oidc.spec.ts
   fi
@@ -250,5 +291,6 @@ if [[ "$mode" == password ]]; then
 elif [[ "$mode" == oidc ]]; then
   printf '%s\n' 'PASS: actual TLS Insights OIDC code/PKCE, owner MFA, password-only and outsider denial, replay and logout' > "$here/../fixture-evidence/oidc-result.txt"
 else
+  printf '%s\n' "$mail_image" > "$here/../fixture-evidence/mail-image.txt"
   printf '%s\n' 'PASS: real isolated customer registration, email verification, password recovery, account authorization, replay and logout; administrator registration remains denied' > "$here/../fixture-evidence/customer-result.txt"
 fi
